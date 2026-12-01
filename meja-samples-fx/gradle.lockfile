@@ -3,8 +3,10 @@
 # This file is expected to be part of source control.
 # To regenerate this file, run: ./gradlew :meja-samples-fx:dependencies --write-locks
 biz.aQute.bnd:biz.aQute.bnd.annotation:7.1.0=compileClasspath,jmhCompileClasspath,testCompileClasspath
-com.dua3.utility:utility-bom:25.2.5=compileClasspath,jmhCompileClasspath,jmhRuntimeClasspath,runtimeClasspath,testCompileClasspath,testRuntimeClasspath
-com.dua3.utility:utility-fx-controls:25.2.5=compileClasspath,jmhCompileClasspath,jmhRuntimeClasspath,runtimeClasspath,testCompileClasspath,testRuntimeClasspath
+com.dua3.utility:utility-bom:25.2.5=jmhRuntimeClasspath
+com.dua3.utility:utility-bom:25.2.6=compileClasspath,jmhCompileClasspath,runtimeClasspath,testCompileClasspath,testRuntimeClasspath
+com.dua3.utility:utility-fx-controls:25.2.5=jmhRuntimeClasspath
+com.dua3.utility:utility-fx-controls:25.2.6=compileClasspath,jmhCompileClasspath,runtimeClasspath,testCompileClasspath,testRuntimeClasspath
 com.dua3.utility:utility-fx-icons-ikonli:25.2.0=compileClasspath,jmhCompileClasspath,jmhRuntimeClasspath,runtimeClasspath,testCompileClasspath,testRuntimeClasspath
 com.dua3.utility:utility-fx-icons:25.2.0=compileClasspath,jmhCompileClasspath,jmhRuntimeClasspath,runtimeClasspath,testCompileClasspath,testRuntimeClasspath
 com.dua3.utility:utility-fx:25.2.5=compileClasspath,jmhCompileClasspath,jmhRuntimeClasspath,runtimeClasspath,testCompileClasspath,testRuntimeClasspath
