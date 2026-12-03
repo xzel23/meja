@@ -1,5 +1,5 @@
 [versions]
-projectVersion = "14.0.0"
+projectVersion = "14.1.0-SNAPSHOT"
 jdkVersion = "21"
 jdkprovider-plugin = "0.11.0"
 test-logger-plugin = "4.0.0"
@@ -9,7 +9,7 @@ sonar-plugin = "7.6.0.18749"
 jmh-plugin = "0.7.4"
 jreleaser-plugin = "1.27.0"
 
-dua3-utility = "25.2.7"
+dua3-utility = "25.3.0-SNAPSHOT"
 
 ikonli = "12.4.0"
 jspecify = "1.0.1"

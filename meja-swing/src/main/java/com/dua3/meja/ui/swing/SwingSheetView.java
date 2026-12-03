@@ -24,6 +24,7 @@ import com.dua3.meja.model.SheetEvent;
 import com.dua3.meja.ui.CellRenderer;
 import com.dua3.meja.ui.SheetView;
 import com.dua3.meja.util.CellValueHelper;
+import com.dua3.utility.awt.AwtUtil;
 import com.dua3.utility.math.MathUtil;
 import com.dua3.utility.math.geometry.Rectangle2f;
 import com.dua3.utility.math.geometry.Scale2f;
@@ -273,7 +274,7 @@ public final class SwingSheetView extends JPanel implements SheetView {
 
     @Override
     public void copyToClipboard() {
-        SwingUtil.copyToClipboard(delegate.getCurrentLogicalCell().getAsFormattedText(getLocale()));
+        AwtUtil.copyToClipboard(delegate.getCurrentLogicalCell().getAsFormattedText(getLocale()));
     }
 
     private void init() {
@@ -462,8 +463,10 @@ public final class SwingSheetView extends JPanel implements SheetView {
             editor.setToolbarApplicationParent(toolbarParent);
             if (!GraphicsEnvironment.isHeadless()) {
                 editor.setToolbarLocation(toolbarParent == null ? DetachableNode.Location.FLOATING : DetachableNode.Location.APPLICATION);
-            } else if (toolbarParent != null) {
-                editor.setToolbarLocation(DetachableNode.Location.APPLICATION);
+            } else {
+                if (toolbarParent != null) {
+                    editor.setToolbarLocation(DetachableNode.Location.APPLICATION);
+                }
             }
             editor.setEditable(true);
             editor.setVisible(true);

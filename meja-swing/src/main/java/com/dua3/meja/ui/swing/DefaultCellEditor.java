@@ -19,6 +19,7 @@ import com.dua3.meja.model.Cell;
 import com.dua3.meja.model.CellStyle;
 import com.dua3.meja.model.CellType;
 import com.dua3.meja.util.CellValueHelper;
+import com.dua3.utility.awt.AwtUtil;
 import com.dua3.utility.data.Color;
 import com.dua3.utility.lang.LangUtil;
 import com.dua3.utility.math.geometry.Scale2f;
@@ -190,8 +191,8 @@ public class DefaultCellEditor implements CellEditor {
         Color bg = cellStyle.getFillBgColor();
         Font font = cellStyle.getFont();
 
-        component.setBackground(SwingUtil.convert(fg));
-        component.setForeground(SwingUtil.convert(bg));
+        component.setBackground(AwtUtil.convert(fg));
+        component.setForeground(AwtUtil.convert(bg));
         component.setTextFont(font.scaled(scale.sy()));
         component.setFontScale(scale.sy());
 

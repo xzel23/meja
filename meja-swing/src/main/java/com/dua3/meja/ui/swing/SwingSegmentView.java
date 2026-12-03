@@ -4,12 +4,12 @@ import com.dua3.meja.model.Cell;
 import com.dua3.meja.ui.SegmentView;
 import com.dua3.meja.ui.SegmentViewDelegate;
 import com.dua3.meja.ui.SheetView;
+import com.dua3.utility.awt.AwtUtil;
 import com.dua3.utility.data.Color;
 import com.dua3.utility.math.geometry.AffineTransformation2f;
 import com.dua3.utility.math.geometry.Rectangle2f;
 import com.dua3.utility.math.geometry.Vector2f;
-import com.dua3.utility.swing.SwingGraphics;
-import com.dua3.utility.swing.SwingUtil;
+import com.dua3.utility.awt.AwtGraphics;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -103,8 +103,7 @@ final class SwingSegmentView extends JPanel implements Scrollable, SegmentView {
                 }
                 return posD - yD;
             }
-        } else // scroll horizontal
-        {
+        } else { // scroll horizontal
             if (direction < 0) {
                 // scroll left
                 final float x = xD2S.apply(visibleRect.x);
@@ -211,8 +210,8 @@ final class SwingSegmentView extends JPanel implements Scrollable, SegmentView {
             Rectangle clipBounds = Objects.requireNonNullElse(g.getClipBounds(), bounds);
 
             Graphics2D g2d = (Graphics2D) g;
-            SwingUtil.setRenderingQualityHigh(g2d);
-            try (com.dua3.utility.ui.Graphics sg = new SwingGraphics(g2d, bounds)) {
+            AwtUtil.setRenderingQualityHigh(g2d);
+            try (com.dua3.utility.ui.Graphics sg = new AwtGraphics(g2d, bounds)) {
                 AffineTransformation2f t = ssvDelegate.getTransformation();
                 sg.setTransformation(t);
                 LOG.debug("paintComponent() - transformation:\n{}", t::toMatrixString);
@@ -246,7 +245,7 @@ final class SwingSegmentView extends JPanel implements Scrollable, SegmentView {
                 t.transform(rect.min()),
                 t.transform(rect.max())
         );
-        repaint(SwingGraphics.convertCovering(bounds));
+        repaint(AwtGraphics.convertCovering(bounds));
     }
 
     public void scrollIntoView(Cell cell) {
@@ -258,7 +257,7 @@ final class SwingSegmentView extends JPanel implements Scrollable, SegmentView {
         try (var ignored = svDelegate.readLock("SwingSegmentView.scrollIntoView()")) {
             Rectangle2f r = svDelegate.getCellRect(cell);
             AffineTransformation2f t = ssvDelegate.getTransformation();
-            Rectangle bounds = SwingGraphics.convert(Rectangle2f.withCorners(
+            Rectangle bounds = AwtGraphics.convert(Rectangle2f.withCorners(
                     t.transform(r.min()),
                     t.transform(r.max())
             ));
