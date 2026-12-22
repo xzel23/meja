@@ -616,7 +616,7 @@ public abstract class PoiWorkbook extends AbstractWorkbook<PoiSheet, PoiRow, Poi
 
         @Override
         public Color getColor(Font poiFont, Color dfltColor) {
-            return getColor(((HSSFFont) poiFont).getHSSFColor(((HSSFWorkbook) getPoiWorkbook())), Color.BLACK);
+            return getColor(((HSSFFont) poiFont).getHSSFColor(((HSSFWorkbook) getPoiWorkbook())), dfltColor);
         }
 
         @Override
@@ -734,7 +734,7 @@ public abstract class PoiWorkbook extends AbstractWorkbook<PoiSheet, PoiRow, Poi
 
         @Override
         public Color getColor(Font poiFont, Color dfltColor) {
-            return getColor(((XSSFFont) poiFont).getXSSFColor(), Color.BLACK);
+            return getColor(((XSSFFont) poiFont).getXSSFColor(), dfltColor);
         }
 
         @Override
