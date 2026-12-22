@@ -19,6 +19,8 @@ import com.dua3.utility.ui.VAnchor;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
+import java.util.List;
+
 /**
  * The CellRenderer class is responsible for rendering cells in a {@link SheetView}.
  */
@@ -51,6 +53,25 @@ public class CellRenderer {
         drawCellBackground(g, cell);
         drawCellBorder(g, cell);
         drawCellForeground(g, cell);
+    }
+
+    /**
+     * Draws empty cells first so their backgrounds cannot cover text overflowing from occupied cells.
+     *
+     * @param g the graphics object on which to draw the cells
+     * @param cells the cells to draw
+     */
+    public void drawCells(Graphics g, List<Cell> cells) {
+        for (Cell cell : cells) {
+            if (cell.isEmpty()) {
+                drawCell(g, cell);
+            }
+        }
+        for (Cell cell : cells) {
+            if (!cell.isEmpty()) {
+                drawCell(g, cell);
+            }
+        }
     }
 
     /**
@@ -89,29 +110,14 @@ public class CellRenderer {
         for (Direction d : Direction.values()) {
             BorderStyle b = cell.getEffectiveBorderStyle(d);
 
-            if (b.isNone()) {
-                continue;
-            }
+            if (!b.isNone()) {
+                g.setStroke(b.color(), b.width() * delegate.get1PxWidthInPoints());
 
-            Color color = b.color();
-            g.setStroke(color, b.width() * delegate.get1PxWidthInPoints());
-
-            switch (d) {
-                case NORTH -> {
-                    g.setStroke(color, b.width() * delegate.get1PxHeightInPoints());
-                    g.strokeLine(cr.xMin(), cr.yMin(), cr.xMax(), cr.yMin());
-                }
-                case EAST -> {
-                    g.setStroke(color, b.width() * delegate.get1PxWidthInPoints());
-                    g.strokeLine(cr.xMax(), cr.yMin(), cr.xMax(), cr.yMax());
-                }
-                case SOUTH -> {
-                    g.setStroke(color, b.width() * delegate.get1PxHeightInPoints());
-                    g.strokeLine(cr.xMin(), cr.yMax(), cr.xMax(), cr.yMax());
-                }
-                case WEST -> {
-                    g.setStroke(color, b.width() * delegate.get1PxWidthInPoints());
-                    g.strokeLine(cr.xMin(), cr.yMin(), cr.xMin(), cr.yMax());
+                switch (d) {
+                    case NORTH -> g.strokeLine(cr.xMin(), cr.yMin(), cr.xMax(), cr.yMin());
+                    case EAST -> g.strokeLine(cr.xMax(), cr.yMin(), cr.xMax(), cr.yMax());
+                    case SOUTH -> g.strokeLine(cr.xMin(), cr.yMax(), cr.xMax(), cr.yMax());
+                    case WEST -> g.strokeLine(cr.xMin(), cr.yMin(), cr.xMin(), cr.yMax());
                 }
             }
         }
@@ -127,40 +133,55 @@ public class CellRenderer {
             return;
         }
 
-        float paddingX = getPaddingX();
-        float paddingY = getPaddingY();
-
-        // the rectangle used for positioning the text
-        Rectangle2f textRect = getCellRect(cell).addMargin(-paddingX, -paddingY);
-
-        // the clipping rectangle
-        final Rectangle2f clipRect;
-        final CellStyle style = cell.getCellStyle();
-        if (style.isStyleWrapping()) {
-            clipRect = textRect;
-        } else {
-            Row row = cell.getRow();
-            float clipXMin = textRect.xMin();
-            for (int j = cell.getColumnNumber() - 1; j > 0; j--) {
-                if (!row.getCell(j).isEmpty()) {
-                    break;
-                }
-                clipXMin = getDelegate().getColumnPos(j) + paddingX;
-            }
-            float clipXMax = textRect.xMax();
-            for (int j = cell.getColumnNumber() + 1; j < getDelegate().getColumnCount(); j++) {
-                if (!row.getCell(j).isEmpty()) {
-                    break;
-                }
-                clipXMax = getDelegate().getColumnPos(j + 1) - paddingX;
-            }
-            clipRect = new Rectangle2f(clipXMin, textRect.yMin(), clipXMax - clipXMin, textRect.height());
+        Rectangle2f textRect = getCellRect(cell).addMargin(-getPaddingX(), -getPaddingY());
+        Rectangle2f clip = cell.getCellStyle().isStyleWrapping() ? textRect : getOverflowClip(cell, textRect);
+        if (clip.width() <= 0 || clip.height() <= 0) {
+            return;
         }
 
-        renderCellContent(g, cell, textRect, clipRect);
+        withClip(g, clip, () -> renderCellContent(g, cell, textRect));
     }
 
-    private void renderCellContent(Graphics g, Cell cell, Rectangle2f r, Rectangle2f clipRect) {
+    private Rectangle2f getOverflowClip(Cell cell, Rectangle2f textRect) {
+        Row row = cell.getRow();
+        int first = cell.getColumnNumber();
+        int end = first + cell.getHorizontalSpan();
+        int columnCount = delegate.getColumnCount();
+        HAlign alignment = cell.getCellStyle().effectiveHAlign(cell.getCellType());
+        while (alignment != HAlign.ALIGN_LEFT && first > 0 && isEmpty(row, first - 1)) {
+            first--;
+        }
+        while (alignment != HAlign.ALIGN_RIGHT && end < columnCount && isEmpty(row, end)) {
+            end++;
+        }
+
+        float paddingX = getPaddingX();
+        float left = delegate.getColumnPos(first) + paddingX;
+        float right = delegate.getColumnPos(end) - paddingX;
+        return new Rectangle2f(left, textRect.yMin(), right - left, textRect.height());
+    }
+
+    /**
+     * Draws a cell foreground within the given clipping rectangle.
+     *
+     * @param g the graphics object on which to draw the foreground
+     * @param clip the clipping rectangle
+     * @param draw the foreground drawing operation
+     */
+    protected void withClip(Graphics g, Rectangle2f clip, Runnable draw) {
+        g.clip(clip);
+        try {
+            draw.run();
+        } finally {
+            g.resetClip();
+        }
+    }
+
+    private static boolean isEmpty(Row row, int column) {
+        return row.getCellIfExists(column).map(Cell::getLogicalCell).map(Cell::isEmpty).orElse(true);
+    }
+
+    private void renderCellContent(Graphics g, Cell cell, Rectangle2f r) {
         CellStyle cs = cell.getCellStyle();
 
         Alignment hAlign;

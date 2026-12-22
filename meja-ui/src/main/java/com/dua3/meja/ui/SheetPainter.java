@@ -26,6 +26,8 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.jspecify.annotations.Nullable;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -213,16 +215,7 @@ public class SheetPainter {
     }
 
     /**
-     * Draws all visible cells in the specified area using a three-step process.
-     * This method handles the complex task of rendering cells with proper layering
-     * to ensure correct display of backgrounds, borders, and text.
-     * <p>
-     * The drawing process consists of three steps to handle overlapping elements:
-     * <ul>
-     * <li>draw background for <em>all</em> cells - ensures proper background layering</li>
-     * <li>draw borders for <em>all</em> cells - prevents borders from being covered</li>
-     * <li>draw foreground for <em>all</em> cells - allows text to overlap if needed</li>
-     * </ul>
+     * Draws all visible cells in the specified area, including cells whose text can overflow into it.
      *
      * @param g  the graphics context to draw on
      * @param va the visible area of the sheet containing the cells to be drawn
@@ -244,6 +237,7 @@ public class SheetPainter {
         }
 
         // Collect cells to be drawn
+        List<Cell> cells = new ArrayList<>();
         Rectangle2f r = va.rect();
         for (int i = va.startRow(); i < va.endRow(); i++) {
             sheet.getRowIfExists(i).ifPresent(row -> {
@@ -291,13 +285,13 @@ public class SheetPainter {
                         }
                     }
 
-                    // draw cell
                     if (visible) {
-                        cellRenderer.drawCell(g, logicalCell);
+                        cells.add(logicalCell);
                     }
                 }
             });
         }
+        cellRenderer.drawCells(g, cells);
     }
 
     /**

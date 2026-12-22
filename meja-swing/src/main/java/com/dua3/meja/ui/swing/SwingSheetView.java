@@ -24,6 +24,7 @@ import com.dua3.meja.model.SheetEvent;
 import com.dua3.meja.ui.CellRenderer;
 import com.dua3.meja.ui.SheetView;
 import com.dua3.meja.util.CellValueHelper;
+import com.dua3.utility.awt.AwtGraphics;
 import com.dua3.utility.awt.AwtUtil;
 import com.dua3.utility.math.MathUtil;
 import com.dua3.utility.math.geometry.Rectangle2f;
@@ -31,6 +32,7 @@ import com.dua3.utility.math.geometry.Scale2f;
 import com.dua3.utility.swing.SwingUtil;
 import com.dua3.utility.text.RichText;
 import com.dua3.utility.ui.DetachableNode;
+import com.dua3.utility.ui.Graphics;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.jspecify.annotations.Nullable;
@@ -50,6 +52,7 @@ import java.awt.Container;
 import java.awt.Cursor;
 import java.awt.Desktop;
 import java.awt.FontMetrics;
+import java.awt.Graphics2D;
 import java.awt.GraphicsConfiguration;
 import java.awt.GraphicsDevice;
 import java.awt.GraphicsEnvironment;
@@ -58,6 +61,7 @@ import java.awt.KeyEventDispatcher;
 import java.awt.KeyboardFocusManager;
 import java.awt.Point;
 import java.awt.Rectangle;
+import java.awt.Shape;
 import java.awt.Toolkit;
 import java.awt.Window;
 import java.awt.event.ComponentAdapter;
@@ -69,6 +73,7 @@ import java.awt.font.FontRenderContext;
 import java.awt.font.LineBreakMeasurer;
 import java.awt.font.TextAttribute;
 import java.awt.font.TextLayout;
+import java.awt.geom.Rectangle2D;
 import java.net.URI;
 import java.text.AttributedCharacterIterator;
 import java.text.AttributedString;
@@ -148,12 +153,32 @@ public final class SwingSheetView extends JPanel implements SheetView {
     public SwingSheetView(Sheet sheet) {
         super(new BorderLayout());
 
-        this.delegate = new SwingSheetViewDelegate(sheet, this, CellRenderer::new);
+        this.delegate = new SwingSheetViewDelegate(sheet, this, SwingSheetView::createCellRenderer);
         this.sheetPane = new SwingSheetPane(delegate);
         this.layeredPane = createLayeredPane();
 
         init();
         getSheet().subscribe(sheetEventSubscriber);
+    }
+
+    private static CellRenderer createCellRenderer(SwingSheetViewDelegate delegate) {
+        return new CellRenderer(delegate) {
+            @Override
+            protected void withClip(Graphics g, Rectangle2f clip, Runnable draw) {
+                if (g instanceof AwtGraphics awtGraphics) {
+                    Graphics2D g2d = awtGraphics.graphics2D();
+                    @Nullable Shape repaintClip = g2d.getClip();
+                    g2d.clip(new Rectangle2D.Float(clip.x(), clip.y(), clip.width(), clip.height()));
+                    try {
+                        draw.run();
+                    } finally {
+                        g2d.setClip(repaintClip);
+                    }
+                } else {
+                    super.withClip(g, clip, draw);
+                }
+            }
+        };
     }
 
     private JLayeredPane createLayeredPane() {
@@ -210,7 +235,10 @@ public final class SwingSheetView extends JPanel implements SheetView {
                     Math.max(m, cs.getBorderStyle(Direction.EAST).width()),
                     Math.max(m, cs.getBorderStyle(Direction.SOUTH).width())
             );
-            sheetPane.repaintSheet(r);
+            // Changing a cell can change the overflow into and out of adjacent cells.
+            float left = Math.min(0, r.xMin());
+            float right = Math.max(delegate.getSheetWidthInPoints(), r.xMax());
+            sheetPane.repaintSheet(new Rectangle2f(left, r.y(), right - left, r.height()));
             if (isSameLogicalCell(delegate.getEditingCell().orElse(null), logicalCell)) {
                 updateEditorBounds();
             }

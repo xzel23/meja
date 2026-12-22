@@ -25,6 +25,9 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.jspecify.annotations.Nullable;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
  * A custom cell implementation for rendering rows in a spreadsheet. It extends the IndexedCell class and overrides several methods to customize the appearance and behavior of the
  *  cell.
@@ -234,18 +237,20 @@ public final class FxRow extends IndexedCell<FxRow.Index> {
             // empty row
             updateItem(new Index(ROW_INDEX_UNUSED, -1, null), true);
             return;
-        } else if (fxSegmentView.isAboveSplit()) {
-            // row is above split
-            if (newIndex == 0) {
-                // row 0 is the column headers
-                updateItem(new Index(ROW_INDEX_COLUMN_LABELS, -1, null), false);
-                return;
-            } else {
-                rowIdx--;
-                if (newIndex - 1 == fxSheetView.getDelegate().getSplitRow()) {
-                    // row is the split line
-                    updateItem(new Index(ROW_INDEX_SPLIT_LINE, -1, null), false);
+        } else {
+            if (fxSegmentView.isAboveSplit()) {
+                // row is above split
+                if (newIndex == 0) {
+                    // row 0 is the column headers
+                    updateItem(new Index(ROW_INDEX_COLUMN_LABELS, -1, null), false);
                     return;
+                } else {
+                    rowIdx--;
+                    if (newIndex - 1 == fxSheetView.getDelegate().getSplitRow()) {
+                        // row is the split line
+                        updateItem(new Index(ROW_INDEX_SPLIT_LINE, -1, null), false);
+                        return;
+                    }
                 }
             }
         }
@@ -383,10 +388,12 @@ public final class FxRow extends IndexedCell<FxRow.Index> {
             }
 
             //  iterate over columns and draw cells
+            List<Cell> cells = new ArrayList<>();
             CellRenderer cellRenderer = new CellRenderer(svDelegate);
             for (int j = segmentViewDelegate.getStartColumn(); j <= maxJ; j++) {
-                row.getCellIfExists(j).ifPresent(cell -> cellRenderer.drawCell(g, cell.getLogicalCell()));
+                row.getCellIfExists(j).ifPresent(cell -> cells.add(cell.getLogicalCell()));
             }
+            cellRenderer.drawCells(g, cells);
 
             // draw the vertical split line
             if (segmentViewDelegate.hasVLine()) {
