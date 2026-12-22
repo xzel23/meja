@@ -379,7 +379,7 @@ public class GenericCell extends AbstractCell<GenericSheet, GenericRow, GenericC
 
         return switch (getCellType()) {
             case BLANK -> "";
-            case ERROR -> Cell.ERROR_TEXT;
+            case ERROR -> ERROR_TEXT;
             case NUMERIC -> cellStyle.format((Number) value, locale);
             case DATE -> cellStyle.format((LocalDate) value, locale);
             case DATE_TIME -> cellStyle.format((LocalDateTime) value, locale);

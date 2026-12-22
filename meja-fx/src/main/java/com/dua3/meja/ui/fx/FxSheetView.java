@@ -310,9 +310,11 @@ public final class FxSheetView extends StackPane implements SheetView {
                 stopEditing(true);
                 move(Direction.SOUTH);
                 event.consume();
-            } else if (event.getCode() == javafx.scene.input.KeyCode.ESCAPE) {
-                stopEditing(false);
-                event.consume();
+            } else {
+                if (event.getCode() == javafx.scene.input.KeyCode.ESCAPE) {
+                    stopEditing(false);
+                    event.consume();
+                }
             }
         });
         editor.documentVersionProperty().addListener((v, o, n) -> updateEditorBounds());
@@ -397,9 +399,11 @@ public final class FxSheetView extends StackPane implements SheetView {
         if (event.getCode() == javafx.scene.input.KeyCode.TAB) {
             move(event.isShiftDown() ? Direction.WEST : Direction.EAST);
             event.consume();
-        } else if (event.getCode() == javafx.scene.input.KeyCode.ENTER) {
-            move(event.isShiftDown() ? Direction.NORTH : Direction.SOUTH);
-            event.consume();
+        } else {
+            if (event.getCode() == javafx.scene.input.KeyCode.ENTER) {
+                move(event.isShiftDown() ? Direction.NORTH : Direction.SOUTH);
+                event.consume();
+            }
         }
     }
 
@@ -481,10 +485,12 @@ public final class FxSheetView extends StackPane implements SheetView {
                     if (xMin < splitX + sbValue) {
                         LOG.trace("scrolling to leftmost column");
                         hScrollbar.setValue(xMin - splitX);
-                    } else if (xMax > visibleMaxX) {
-                        LOG.trace("scrolling column {} into view", j);
-                        double value = xMax - visibleWidth - sbMin - splitX;
-                        hScrollbar.setValue(value);
+                    } else {
+                        if (xMax > visibleMaxX) {
+                            LOG.trace("scrolling column {} into view", j);
+                            double value = xMax - visibleWidth - sbMin - splitX;
+                            hScrollbar.setValue(value);
+                        }
                     }
                 }
             }
@@ -900,18 +906,19 @@ public final class FxSheetView extends StackPane implements SheetView {
     }
 
     private static @Nullable FxRow findRenderedRow(Node node, int rowNumber) {
-        if (node instanceof FxRow row) {
-            return !row.isEmpty() && row.getItem().rowNumber() == rowNumber ? row : null;
-        }
-        if (node instanceof Parent parent) {
-            for (Node child : parent.getChildrenUnmodifiable()) {
-                FxRow row = findRenderedRow(child, rowNumber);
-                if (row != null) {
-                    return row;
+        return switch (node) {
+            case FxRow row -> row.isEmpty() || row.getItem().rowNumber() != rowNumber ? null : row;
+            case Parent parent -> {
+                for (Node child : parent.getChildrenUnmodifiable()) {
+                    FxRow row = findRenderedRow(child, rowNumber);
+                    if (row != null) {
+                        yield row;
+                    }
                 }
+                yield null;
             }
-        }
-        return null;
+            default -> null;
+        };
     }
 
     private double toLocalX(float xInPoints, boolean leadingEdge) {
