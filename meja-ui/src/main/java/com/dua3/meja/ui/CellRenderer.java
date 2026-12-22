@@ -20,6 +20,7 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
 import java.util.List;
+import java.util.function.Supplier;
 
 /**
  * The CellRenderer class is responsible for rendering cells in a {@link SheetView}.
@@ -134,12 +135,10 @@ public class CellRenderer {
         }
 
         Rectangle2f textRect = getCellRect(cell).addMargin(-getPaddingX(), -getPaddingY());
-        Rectangle2f clip = cell.getCellStyle().isStyleWrapping() ? textRect : getOverflowClip(cell, textRect);
-        if (clip.width() <= 0 || clip.height() <= 0) {
-            return;
-        }
-
-        withClip(g, clip, () -> renderCellContent(g, cell, textRect));
+        Supplier<Rectangle2f> clip = cell.getCellStyle().isStyleWrapping()
+                ? () -> textRect
+                : () -> getOverflowClip(cell, textRect);
+        drawCellText(g, textRect, clip, () -> renderCellContent(g, cell, textRect));
     }
 
     private Rectangle2f getOverflowClip(Cell cell, Rectangle2f textRect) {
@@ -159,6 +158,21 @@ public class CellRenderer {
         float left = delegate.getColumnPos(first) + paddingX;
         float right = delegate.getColumnPos(end) - paddingX;
         return new Rectangle2f(left, textRect.yMin(), right - left, textRect.height());
+    }
+
+    /**
+     * Draws cell text with the option to determine its overflow area on demand.
+     *
+     * @param g the graphics object on which to draw the text
+     * @param textRect the rectangle within the cell padding
+     * @param clip the supplier of the full clipping rectangle, including any allowed overflow
+     * @param draw the text drawing operation
+     */
+    protected void drawCellText(Graphics g, Rectangle2f textRect, Supplier<Rectangle2f> clip, Runnable draw) {
+        Rectangle2f bounds = clip.get();
+        if (bounds.width() > 0 && bounds.height() > 0) {
+            withClip(g, bounds, draw);
+        }
     }
 
     /**

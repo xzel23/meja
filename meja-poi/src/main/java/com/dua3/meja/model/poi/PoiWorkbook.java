@@ -24,6 +24,7 @@ import com.dua3.meja.model.poi.PoiCellStyle.PoiHssfCellStyle;
 import com.dua3.meja.model.poi.PoiCellStyle.PoiXssfCellStyle;
 import com.dua3.meja.model.poi.io.FileTypeXls;
 import com.dua3.meja.model.poi.io.FileTypeXlsx;
+import com.dua3.utility.data.Cache;
 import com.dua3.utility.data.Color;
 import com.dua3.utility.data.DataUtil;
 import com.dua3.utility.io.FileType;
@@ -96,7 +97,7 @@ public abstract class PoiWorkbook extends AbstractWorkbook<PoiSheet, PoiRow, Poi
      */
     protected final List<PoiSheet> sheets = new ArrayList<>();
     /**
-     * Mapping from cellstyle names to internat Apache POI cell style numbers.
+     * Mapping from cell style names to internat Apache POI cell style numbers.
      */
     protected final Map<String, Short> cellStyles = new HashMap<>();
     /**
@@ -651,6 +652,12 @@ public abstract class PoiWorkbook extends AbstractWorkbook<PoiSheet, PoiRow, Poi
         public PoiFont getFont(int idx) {
             return getFont(poiWorkbook.getFontAt(idx));
         }
+    }
+
+    private final Cache<PoiCellStyle, PoiFont> poiFontCache = new Cache<>(Cache.ReferenceType.WEAK_REFERENCES, pcs -> new PoiFont(this, pcs.getFont()));
+
+    final PoiFont getFont(PoiCellStyle poiCellStyle) {
+        return poiFontCache.get(poiCellStyle);
     }
 
     /**

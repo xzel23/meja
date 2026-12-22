@@ -11,6 +11,7 @@ import com.dua3.utility.fx.FxUtil;
 import com.dua3.utility.fx.PlatformHelper;
 import com.dua3.utility.math.geometry.AffineTransformation2f;
 import com.dua3.utility.math.geometry.Rectangle2f;
+import com.dua3.utility.ui.Graphics;
 import javafx.geometry.Side;
 import javafx.scene.Node;
 import javafx.scene.canvas.Canvas;
@@ -27,6 +28,7 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Supplier;
 
 /**
  * A custom cell implementation for rendering rows in a spreadsheet. It extends the IndexedCell class and overrides several methods to customize the appearance and behavior of the
@@ -96,17 +98,8 @@ public final class FxRow extends IndexedCell<FxRow.Index> {
             g2dRight.translate(tx, ty);
         }
 
-        FxGraphics getGraphicsContext(Side side) {
-            Canvas canvas = getCanvas(side);
-            GraphicsContext g2d = canvas.getGraphicsContext2D();
-            Affine transform = g2d.getTransform();
-            return new FxGraphics(canvas) {
-                @Override
-                public void close() {
-                    super.close();
-                    g2d.setTransform(transform);
-                }
-            };
+        FxCellGraphics getGraphicsContext(Side side) {
+            return new FxCellGraphics(getCanvas(side));
         }
 
         private Canvas getCanvas(Side side) {
@@ -350,7 +343,7 @@ public final class FxRow extends IndexedCell<FxRow.Index> {
         float y = svDelegate.getRowPos(i);
         float h = row.getRowHeight();
 
-        try (FxGraphics g = fxrg.getGraphicsContext(side)) {
+        try (FxCellGraphics g = fxrg.getGraphicsContext(side)) {
             // get w from size of row on screen which may exceed the actual sheet width
             float sheetX = -getSegmentViewDelegate(side).getXOffset();
             float w = g.getWidth() / svDelegate.getScale().sx();
@@ -389,7 +382,12 @@ public final class FxRow extends IndexedCell<FxRow.Index> {
 
             //  iterate over columns and draw cells
             List<Cell> cells = new ArrayList<>();
-            CellRenderer cellRenderer = new CellRenderer(svDelegate);
+            CellRenderer cellRenderer = new CellRenderer(svDelegate) {
+                @Override
+                protected void drawCellText(Graphics graphics, Rectangle2f textRect, Supplier<Rectangle2f> clip, Runnable draw) {
+                    g.drawWithTextClip(textRect, clip, draw);
+                }
+            };
             for (int j = segmentViewDelegate.getStartColumn(); j <= maxJ; j++) {
                 row.getCellIfExists(j).ifPresent(cell -> cells.add(cell.getLogicalCell()));
             }

@@ -30,22 +30,22 @@ import org.jspecify.annotations.Nullable;
  * A class that wraps {@link org.apache.poi.ss.usermodel.Font} instances and provides mappings to the {@link Font}
  * class.
  */
-public class PoiFont {
+public final class PoiFont {
 
     /**
      * The workbook this font belongs to.
      */
-    protected final PoiWorkbook workbook;
+    private final PoiWorkbook workbook;
 
     /**
      * The {@link Font} instance that corresponds to this POI font.
      */
-    protected final Font font;
+    private final Font font;
 
     /**
      * The {@link org.apache.poi.ss.usermodel.Font} instance that corresponds to this font.
      */
-    protected final org.apache.poi.ss.usermodel.Font poiFont;
+    private final org.apache.poi.ss.usermodel.Font poiFont;
 
     /**
      * Copy constructor.
@@ -128,7 +128,7 @@ public class PoiFont {
      *
      * @return the {link org.apache.poi.ss.usermodel.Font} used
      */
-    protected org.apache.poi.ss.usermodel.Font getPoiFont() {
+    org.apache.poi.ss.usermodel.Font getPoiFont() {
         return poiFont;
     }
 

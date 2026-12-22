@@ -131,7 +131,7 @@ public abstract class PoiCellStyle implements CellStyle {
     static class PoiXssfCellStyle extends PoiCellStyle {
 
         PoiXssfCellStyle(PoiXssfWorkbook workbook, XSSFCellStyle poiCellStyle) {
-            super(workbook, new PoiFont(workbook, poiCellStyle.getFont()), poiCellStyle);
+            super(workbook, workbook.getFont(poiCellStyle.getFont()), poiCellStyle);
         }
 
         @Override
