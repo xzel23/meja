@@ -106,6 +106,11 @@ public abstract class PoiWorkbook extends AbstractWorkbook<PoiSheet, PoiRow, Poi
     private final FactorWidth factorWidth = new FactorWidth();
 
     /**
+     * Cache for font instances.
+     */
+    private final Cache<Font, PoiFont> fontCache = new Cache<>(Cache.ReferenceType.WEAK_REFERENCES, Cache.KeyComparison.IDENTITY, pf -> new PoiFont(this, pf));
+
+    /**
      * Construct a new instance.
      *
      * @param poiWorkbook the POI workbook instance
@@ -289,7 +294,7 @@ public abstract class PoiWorkbook extends AbstractWorkbook<PoiSheet, PoiRow, Poi
      * @return instance of {@link PoiFont} for the given font
      */
     public PoiFont getFont(@Nullable Font poiFont) {
-        return poiFont == null ? getDefaultCellStyle().getPoiFont() : new PoiFont(this, poiFont);
+        return poiFont == null ? getDefaultCellStyle().getPoiFont() : fontCache.get(poiFont);
     }
 
     /**
