@@ -33,6 +33,7 @@ import com.dua3.utility.swing.SwingUtil;
 import com.dua3.utility.text.RichText;
 import com.dua3.utility.ui.DetachableNode;
 import com.dua3.utility.ui.Graphics;
+import com.dua3.utility.ui.RichTextEditorPane.ToolbarControl;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.jspecify.annotations.Nullable;
@@ -340,6 +341,7 @@ public final class SwingSheetView extends JPanel implements SheetView {
     private void initEditor() {
         editor.setVisible(false);
         editor.setEditable(false);
+        editor.setToolbarControlEnabled(ToolbarControl.BACKGROUND_COLOR, false);
         editor.setWrapText(false);
         editor.setEnterKeyInsertsNewline(false);
         editor.setBorder(BorderFactory.createEmptyBorder());

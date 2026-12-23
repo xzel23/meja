@@ -15,6 +15,7 @@ import com.dua3.utility.math.geometry.Rectangle2f;
 import com.dua3.utility.math.geometry.Scale2f;
 import com.dua3.utility.text.RichText;
 import com.dua3.utility.ui.DetachableNode;
+import com.dua3.utility.ui.RichTextEditorPane.ToolbarControl;
 import javafx.application.Platform;
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.DoubleProperty;
@@ -314,6 +315,7 @@ public final class FxSheetView extends StackPane implements SheetView {
         editor.setMinSize(0.0, 0.0);
         editor.setWrapText(false);
         editor.setEditable(false);
+        editor.setToolbarControlEnabled(ToolbarControl.BACKGROUND_COLOR, false);
         editor.displayScaleProperty().bind(sheetScaleYProperty);
         editor.setEnterKeyInsertsNewline(true);
         editor.addEventFilter(KeyEvent.KEY_PRESSED, event -> {

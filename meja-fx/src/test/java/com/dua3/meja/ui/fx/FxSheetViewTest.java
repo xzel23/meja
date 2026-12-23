@@ -24,6 +24,7 @@ import javafx.scene.Scene;
 import javafx.scene.SnapshotParameters;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.control.ButtonBase;
+import javafx.scene.control.ColorPicker;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.control.ToolBar;
@@ -100,12 +101,17 @@ class FxSheetViewTest {
         withFloatingEditor(fixture -> toolbarComboBox(fixture.toolbar(), true).requestFocus(), fixture -> {
             var undo = toolbarButton(fixture.toolbar(), "Undo");
             assertTrue(undo.isDisabled());
-            var container = undo.getParent();
-            var center = undo.localToScene(undo.getWidth() / 2, undo.getHeight() / 2);
-            // JavaFX delivers native clicks over disabled buttons to their container.
-            Event.fireEvent(container, new MouseEvent(MouseEvent.MOUSE_RELEASED, center.getX(), center.getY(),
-                    0, 0, MouseButton.PRIMARY, 1, false, false, false, false,
-                    false, false, false, false, false, true, new PickResult(container, center.getX(), center.getY())));
+            clickDisabledToolbarControl(undo);
+        });
+    }
+
+    @Test
+    void cellToolbarDisablesBackgroundColorAndKeepsTextColorEnabled() throws Exception {
+        withFloatingEditor(fixture -> toolbarComboBox(fixture.toolbar(), true).requestFocus(), fixture -> {
+            var background = toolbarColorPicker(fixture.toolbar(), "Background color");
+            assertTrue(background.isDisabled());
+            assertFalse(toolbarColorPicker(fixture.toolbar(), "Text color").isDisabled());
+            clickDisabledToolbarControl(background);
         });
     }
 
@@ -258,6 +264,21 @@ class FxSheetViewTest {
         return toolbar.getItems().stream().flatMap(FxSheetViewTest::descendants)
                 .filter(ComboBox.class::isInstance).map(node -> (ComboBox<?>) node)
                 .filter(combo -> combo.isEditable() == editable).findFirst().orElseThrow();
+    }
+
+    private static ColorPicker toolbarColorPicker(ToolBar toolbar, String name) {
+        return toolbar.getItems().stream().flatMap(FxSheetViewTest::descendants)
+                .filter(ColorPicker.class::isInstance).map(ColorPicker.class::cast)
+                .filter(picker -> name.equals(picker.getAccessibleText())).findFirst().orElseThrow();
+    }
+
+    private static void clickDisabledToolbarControl(Region control) {
+        var container = control.getParent();
+        var center = control.localToScene(control.getWidth() / 2, control.getHeight() / 2);
+        // JavaFX delivers native clicks over disabled controls to their container.
+        Event.fireEvent(container, new MouseEvent(MouseEvent.MOUSE_RELEASED, center.getX(), center.getY(),
+                0, 0, MouseButton.PRIMARY, 1, false, false, false, false,
+                false, false, false, false, false, true, new PickResult(container, center.getX(), center.getY())));
     }
 
     private static void withFloatingEditor(Consumer<EditorFixture> setup, Consumer<EditorFixture> action) throws Exception {

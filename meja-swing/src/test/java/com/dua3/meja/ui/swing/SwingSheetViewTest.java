@@ -46,6 +46,32 @@ class SwingSheetViewTest {
     }
 
     @Test
+    void cellToolbarDisablesBackgroundColorAndKeepsTextColorEnabled() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            var sheet = GenericWorkbookFactory.instance().create().createSheet("Edit cell");
+            sheet.getCell(0, 0).set("Cell text");
+            var toolbarParent = new JPanel();
+            var view = new SwingSheetView(sheet);
+            view.setToolbarParent(toolbarParent);
+            view.setEditable(true);
+            try {
+                view.startEditing();
+                var toolbar = assertInstanceOf(JToolBar.class, toolbarParent.getComponent(0));
+                var colors = Arrays.stream(toolbar.getComponents()).filter(JComboBox.class::isInstance)
+                        .map(c -> (JComboBox<?>) c).filter(combo -> combo.getItemAt(0) instanceof Color).toList();
+                var background = colors.stream().filter(combo -> Color.TRANSPARENT_WHITE.equals(combo.getItemAt(0)))
+                        .findFirst().orElseThrow();
+                var text = colors.stream().filter(combo -> Color.BLACK.equals(combo.getItemAt(0)))
+                        .findFirst().orElseThrow();
+                assertFalse(background.isEnabled());
+                assertTrue(text.isEnabled());
+            } finally {
+                view.stopEditing(false);
+            }
+        });
+    }
+
+    @Test
     void toolbarButtonsDoNotTakeFocusAndToggleFormattingOnCellText() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             var sheet = GenericWorkbookFactory.instance().create().createSheet("Edit cell");
