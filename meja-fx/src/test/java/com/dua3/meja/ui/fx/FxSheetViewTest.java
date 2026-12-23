@@ -34,6 +34,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -129,6 +130,46 @@ class FxSheetViewTest {
             assertRowPixel(view, split - 10, 0xFFFF0000);
             assertRowPixel(view, split + 10, 0xFF0000FF);
             assertRowPixel(view, 4200, 0xFF0000FF);
+        });
+    }
+
+    @Test
+    @Order(2)
+    void narrowSheetKeepsTheGridBeyondItsColumnsOutOfRowTextures() throws Exception {
+        runOnFxThread(() -> {
+            GenericWorkbook wb = GenericWorkbookFactory.instance().create();
+            GenericSheet sheet = wb.createSheet("Narrow sheet");
+            sheet.setColumnWidth(0, 180);
+            var style = wb.getCellStyle("Filled");
+            style.setFillPattern(FillPattern.SOLID);
+            style.setFillFgColor(Color.RED);
+            sheet.getCell(0, 0).set("Example").setCellStyle(style);
+
+            FxSheetView view = new FxSheetView(sheet);
+            view.resize(4600, 240);
+            view.layout();
+            FxRow row = findRow(view, 0);
+            assertNotNull(row);
+            Parent graphic = (Parent) row.getGraphic();
+            graphic.layout();
+
+            var delegate = view.getDelegate();
+            double sheetEnd = delegate.getRowLabelWidthInPixels()
+                    + delegate.getColumnPos(delegate.getColumnCount()) * delegate.getScale().sx();
+            double canvasWidth = descendants(graphic).filter(Canvas.class::isInstance).map(Canvas.class::cast)
+                    .mapToDouble(Canvas::getWidth).sum();
+            assertTrue(canvasWidth > 0 && canvasWidth <= sheetEnd + 1,
+                    () -> "row canvases span " + canvasWidth + " pixels for a " + sheetEnd + " pixel sheet");
+            assertRowPixel(view, (int) sheetEnd - 10, 0xFFFF0000);
+
+            double columnWidth = delegate.getDefaultColumnWidthInPixels();
+            double boundary = sheetEnd + 20 * columnWidth;
+            assertRowPixel(view, (int) (boundary + columnWidth / 2), 0xFFFFFFFF);
+            var params = new SnapshotParameters();
+            params.setViewport(new Rectangle2D(Math.floor(boundary) - 1, Math.floor(row.getRowHeightInPixels() / 2), 4, 1));
+            var pixels = graphic.snapshot(params, null).getPixelReader();
+            assertTrue(IntStream.range(0, 4).anyMatch(x -> pixels.getColor(x, 0).getRed() < 0.95),
+                    "expected a vertical grid line beyond the sheet's columns");
         });
     }
 

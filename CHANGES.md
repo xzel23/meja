@@ -4,6 +4,7 @@
 
 - fix default color not being applied in PoiWorkbook.getColor(Font poiFont, Color dfltColor)
 - fix text overflowing into neighboring cells should be clipped
+- fix exceptions due to invalid texture sizes on macOS when running in scaled resolutions
 - add font caching to PoiWorkbook
 - add missing @NullMarked in packages for consistency
 - code cleanup

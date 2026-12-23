@@ -6,6 +6,7 @@ import com.dua3.meja.ui.CellRenderer;
 import com.dua3.meja.ui.SegmentViewDelegate;
 import com.dua3.meja.ui.SheetViewDelegate;
 import com.dua3.utility.data.Color;
+import com.dua3.utility.fx.FxUtil;
 import com.dua3.utility.fx.PlatformHelper;
 import com.dua3.utility.fx.controls.TiledCanvas;
 import com.dua3.utility.math.geometry.Rectangle2f;
@@ -14,6 +15,7 @@ import javafx.beans.property.DoubleProperty;
 import javafx.beans.property.SimpleDoubleProperty;
 import javafx.geometry.Rectangle2D;
 import javafx.geometry.Side;
+import javafx.scene.Group;
 import javafx.scene.Node;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.canvas.GraphicsContext;
@@ -22,6 +24,8 @@ import javafx.scene.control.Skin;
 import javafx.scene.control.Skinnable;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.AnchorPane;
+import javafx.scene.paint.Paint;
+import javafx.scene.shape.Rectangle;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.jspecify.annotations.Nullable;
@@ -50,13 +54,16 @@ public final class FxRow extends IndexedCell<FxRow.Index> {
     public static final class FxRowGraphics extends AnchorPane {
         private final TiledCanvas left = new TiledCanvas();
         private final TiledCanvas right = new TiledCanvas();
+        private final Group trailingGrid = new Group(new Rectangle(), new Rectangle());
         private final DoubleProperty viewportWidth = new SimpleDoubleProperty();
         private final FxRow row;
         private double rightContentWidth;
 
         FxRowGraphics(FxRow fxRow) {
             row = fxRow;
-            getChildren().addAll(right, left);
+            trailingGrid.setManaged(false);
+            trailingGrid.setMouseTransparent(true);
+            getChildren().addAll(trailingGrid, right, left);
 
             right.translateXProperty().bind(
                     left.layoutXProperty()
@@ -91,9 +98,57 @@ public final class FxRow extends IndexedCell<FxRow.Index> {
             double height = left.getHeight();
             double split = Math.min(width, left.getWidth());
             double rightX = right.getTranslateX();
-            right.resize(Math.max(rightContentWidth, width - rightX), height);
+            Index item = row.getItem();
+            boolean dataRow = item != null && item.row() != null;
+            double contentEnd = rightX + rightContentWidth;
+            double gridStart = Math.max(split, contentEnd);
+            if (dataRow && gridStart < width && height > 0) {
+                layoutTrailingGrid(gridStart, contentEnd, width, height);
+            } else {
+                trailingGrid.setVisible(false);
+            }
+            // Column labels and the split line still extend across the viewport.
+            right.resize(dataRow ? rightContentWidth : Math.max(rightContentWidth, width - rightX), height);
             left.paint(new Rectangle2D(0, 0, split, height));
             right.paint(new Rectangle2D(split - rightX, 0, width - split, height));
+        }
+
+        private void layoutTrailingGrid(double start, double contentEnd, double end, double height) {
+            // The default grid beyond the last column needs no backing texture.
+            SheetViewDelegate delegate = row.fxSheetView.getDelegate();
+            Paint gridColor = FxUtil.convert(delegate.getGridColor());
+            double columnWidth = delegate.getDefaultColumnWidthInPixels();
+            var shapes = trailingGrid.getChildren();
+            Rectangle background = (Rectangle) shapes.get(0);
+            Rectangle bottom = (Rectangle) shapes.get(1);
+            // At subpixel column widths the one-pixel grid lines cover the background.
+            Paint backgroundColor = columnWidth <= 1 ? gridColor : FxUtil.convert(delegate.getBackground());
+            positionRectangle(background, start, 0, end - start, height, backgroundColor);
+            double bottomHeight = Math.min(0.5, height);
+            positionRectangle(bottom, start, height - bottomHeight, end - start, bottomHeight, gridColor);
+
+            int next = 2;
+            if (columnWidth > 1) {
+                double firstLine = contentEnd + Math.ceil((start - contentEnd) / columnWidth) * columnWidth;
+                for (double x = firstLine; x - 0.5 < end; x += columnWidth) {
+                    double leftEdge = Math.max(start, x - 0.5);
+                    double rightEdge = Math.min(end, x + 0.5);
+                    if (next == shapes.size()) {
+                        shapes.add(new Rectangle());
+                    }
+                    positionRectangle((Rectangle) shapes.get(next++), leftEdge, 0, rightEdge - leftEdge, height, gridColor);
+                }
+            }
+            shapes.remove(next, shapes.size());
+            trailingGrid.setVisible(true);
+        }
+
+        private static void positionRectangle(Rectangle rectangle, double x, double y, double width, double height, Paint fill) {
+            rectangle.setX(x);
+            rectangle.setY(y);
+            rectangle.setWidth(width);
+            rectangle.setHeight(height);
+            rectangle.setFill(fill);
         }
     }
 
