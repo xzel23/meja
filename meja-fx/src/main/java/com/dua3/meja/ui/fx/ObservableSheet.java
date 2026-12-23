@@ -39,7 +39,7 @@ public class ObservableSheet extends ObservableListBase<Row> {
     private final IntegerProperty splitRowProperty;
     private final IntegerProperty splitColumnProperty;
     private final ObjectProperty<Cell> currentCellProperty;
-    private final Consumer<Runnable> dispatchCurrentCellChange;
+    private final Consumer<Runnable> dispatchChange;
     private final ThreadLocal<Cell> publishedCurrentCell = new ThreadLocal<>();
 
     /**
@@ -53,9 +53,9 @@ public class ObservableSheet extends ObservableListBase<Row> {
         this(sheet, Runnable::run);
     }
 
-    ObservableSheet(Sheet sheet, Consumer<Runnable> dispatchCurrentCellChange) {
+    ObservableSheet(Sheet sheet, Consumer<Runnable> dispatchChange) {
         this.sheet = sheet;
-        this.dispatchCurrentCellChange = dispatchCurrentCellChange;
+        this.dispatchChange = dispatchChange;
         this.layoutListeners = new java.util.ArrayList<>();
         this.zoomProperty = new SimpleFloatProperty(sheet.getZoom());
         this.currentCellProperty = new SimpleObjectProperty<>(sheet.getCurrentCell());
@@ -197,32 +197,32 @@ public class ObservableSheet extends ObservableListBase<Row> {
         @Override
         public void onNext(SheetEvent item) {
             switch (item) {
-                case RowsAdded rowsAdded -> {
+                case RowsAdded rowsAdded -> dispatchChange.accept(() -> {
                     beginChange();
                     nextAdd(rowsAdded.first(), rowsAdded.last());
                     endChange();
-                }
-                case SheetEvent.ZoomChanged zoomChanged -> {
+                });
+                case SheetEvent.ZoomChanged zoomChanged -> dispatchChange.accept(() -> {
                     LOG.trace("zoom changed from {} to {}", zoomProperty.getValue(), zoomChanged.newValue());
                     zoomProperty.setValue(zoomChanged.newValue());
-                }
-                case SheetEvent.ColumnsAdded columnsAdded -> {
+                });
+                case SheetEvent.ColumnsAdded columnsAdded -> dispatchChange.accept(() -> {
                     LOG.trace("columns added");
                     columnCountProperty.setValue(sheet.getColumnCount());
-                }
+                });
                 case SheetEvent.ActiveCellChanged activeCellChanged when activeCellChanged.newValue() != null ->
-                        dispatchCurrentCellChange.accept(ObservableSheet.this::publishCurrentCell);
-                case SheetEvent.SplitChanged splitChanged -> {
+                        dispatchChange.accept(ObservableSheet.this::publishCurrentCell);
+                case SheetEvent.SplitChanged splitChanged -> dispatchChange.accept(() -> {
                     LOG.trace("split changed");
                     Pair<Integer, Integer> split = splitChanged.newValue();
                     assert split != null;
                     splitRowProperty.set(split.first());
                     splitColumnProperty.set(split.second());
-                }
-                case SheetEvent.LayoutChanged layoutChanged -> {
+                });
+                case SheetEvent.LayoutChanged layoutChanged -> dispatchChange.accept(() -> {
                     LOG.trace("layout changed");
                     layoutListeners.forEach(listener -> listener.accept(sheet));
-                }
+                });
                 default -> { /* do nothing */ }
             }
         }

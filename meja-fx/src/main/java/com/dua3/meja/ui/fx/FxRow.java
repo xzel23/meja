@@ -318,7 +318,7 @@ public final class FxRow extends IndexedCell<FxRow.Index> {
         };
     }
 
-    private void render() {
+    void render() {
         LOG.trace("render()");
         PlatformHelper.checkApplicationThread();
         try (var ignored = fxSheetView.getDelegate().readLock("FxRow.render()")) {

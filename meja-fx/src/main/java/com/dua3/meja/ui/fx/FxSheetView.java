@@ -34,6 +34,7 @@ import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.ScrollBar;
 import javafx.scene.control.ScrollPane;
+import javafx.scene.control.ToolBar;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.ColumnConstraints;
 import javafx.scene.layout.GridPane;
@@ -96,7 +97,7 @@ public final class FxSheetView extends StackPane implements SheetView {
     private boolean updating = false;
     private boolean editorBoundsUpdateQueued;
     private final AtomicBoolean selectionScrollQueued = new AtomicBoolean();
-    private boolean allowOpenLinks;
+    private volatile boolean allowOpenLinks;
     private @Nullable FxRow hoveredLinkRow;
 
     private final ObjectProperty<@Nullable Pane> toolbarParentProperty = new SimpleObjectProperty<>(null);
@@ -316,6 +317,9 @@ public final class FxSheetView extends StackPane implements SheetView {
         editor.displayScaleProperty().bind(sheetScaleYProperty);
         editor.setEnterKeyInsertsNewline(true);
         editor.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
+            if (isToolbarKeyEvent(event)) {
+                return;
+            }
             if (event.getCode() == javafx.scene.input.KeyCode.ENTER && !event.isShiftDown()) {
                 stopEditing(true);
                 move(Direction.SOUTH);
@@ -333,6 +337,17 @@ public final class FxSheetView extends StackPane implements SheetView {
             hideEditorScrollbars();
         }));
         getChildren().add(editor);
+    }
+
+    private boolean isToolbarKeyEvent(KeyEvent event) {
+        if (event.getTarget() instanceof Node target) {
+            for (Node node = target; node != null && node != editor; node = node.getParent()) {
+                if (node instanceof ToolBar) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     void onKeyPressed(KeyEvent event) {
@@ -373,6 +388,12 @@ public final class FxSheetView extends StackPane implements SheetView {
                     startEditing();
                     event.consume();
                 }
+                case DELETE, BACK_SPACE -> {
+                    if (!event.isShiftDown() && !event.isControlDown() && !event.isAltDown() && !event.isMetaDown()
+                            && clearCurrentCell()) {
+                        event.consume();
+                    }
+                }
                 case C -> {
                     if (event.isShortcutDown()) {
                         copyToClipboard();
@@ -391,7 +412,7 @@ public final class FxSheetView extends StackPane implements SheetView {
         }
 
         if (delegate.isEditing()) {
-            if (!editor.isVisible() || !editor.isEditable()) {
+            if (!editor.isVisible() || !editor.isEditable() || isToolbarKeyEvent(event)) {
                 return;
             }
 
@@ -427,7 +448,7 @@ public final class FxSheetView extends StackPane implements SheetView {
             return;
         }
 
-        boolean hasPrintable = chars.chars().anyMatch(c -> c >= 0x20);
+        boolean hasPrintable = chars.chars().anyMatch(c -> !Character.isISOControl(c));
         if (!hasPrintable) {
             return;
         }
@@ -664,7 +685,10 @@ public final class FxSheetView extends StackPane implements SheetView {
 
     private void updateCellContent(Cell cell) {
         RichText text = editor.getText();
-        if (text.startsWith("'")) {
+        if (cell.getCellType() == CellType.TEXT && text.equalsText(cell.getText())) {
+            // Formatting an existing text value must preserve its type and characters.
+            cell.set(text);
+        } else if (text.startsWith("'")) {
             cell.set(text.subSequence(1, text.length()));
         } else {
             DateTimeFormatter dateFormatter = DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT);
@@ -1004,9 +1028,18 @@ public final class FxSheetView extends StackPane implements SheetView {
     @Override
     public void setAllowOpenLinks(boolean allowOpenLinks) {
         this.allowOpenLinks = allowOpenLinks;
+        if (!allowOpenLinks) {
+            if (Platform.isFxApplicationThread()) {
+                clearDisabledLinkCursor();
+            } else {
+                Platform.runLater(this::clearDisabledLinkCursor);
+            }
+        }
+    }
+
+    private void clearDisabledLinkCursor() {
         if (!allowOpenLinks && hoveredLinkRow != null) {
-            hoveredLinkRow.setCursor(javafx.scene.Cursor.DEFAULT);
-            hoveredLinkRow = null;
+            clearLinkCursor(hoveredLinkRow);
         }
     }
 

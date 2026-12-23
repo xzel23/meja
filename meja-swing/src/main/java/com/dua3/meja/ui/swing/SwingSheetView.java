@@ -389,6 +389,8 @@ public final class SwingSheetView extends JPanel implements SheetView {
         inputMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_HOME, InputEvent.CTRL_DOWN_MASK), Actions.MOVE_HOME);
         inputMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_END, InputEvent.CTRL_DOWN_MASK), Actions.MOVE_END);
         inputMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_F2, 0), Actions.START_EDITING);
+        inputMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_DELETE, 0), Actions.CLEAR_CELL);
+        inputMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_BACK_SPACE, 0), Actions.CLEAR_CELL);
         inputMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_F, InputEvent.CTRL_DOWN_MASK), Actions.SHOW_SEARCH_DIALOG);
         inputMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_C, InputEvent.CTRL_DOWN_MASK), Actions.COPY);
 
@@ -517,7 +519,9 @@ public final class SwingSheetView extends JPanel implements SheetView {
     private void scheduleEditorFocusRetry(int delayMs) {
         javax.swing.Timer timer = new javax.swing.Timer(delayMs, evt -> {
             ((javax.swing.Timer) evt.getSource()).stop();
-            if (delegate.isEditing() && editor.isVisible()) {
+            Component focusOwner = KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner();
+            if (delegate.isEditing() && editor.isVisible()
+                    && (focusOwner == null || isSheetKeySource(focusOwner))) {
                 requestEditorFocus();
             }
         });
@@ -533,9 +537,10 @@ public final class SwingSheetView extends JPanel implements SheetView {
         if (window != null && !window.isFocused()) {
             window.requestFocus();
         }
-        editor.getTextComponent().requestFocusInWindow();
-        editor.getTextComponent().requestFocus();
-        editor.requestFocusInWindow();
+        Component textComponent = editor.getTextComponent();
+        if (!textComponent.requestFocusInWindow()) {
+            textComponent.requestFocus();
+        }
     }
 
     private boolean dispatchEditingKeyEvent(KeyEvent event) {
@@ -549,12 +554,11 @@ public final class SwingSheetView extends JPanel implements SheetView {
             return false;
         }
 
-        Component textComponent = editor.getTextComponent();
-        Object source = event.getSource();
-        if (source == textComponent || source instanceof Component c && SwingUtilities.isDescendingFrom(c, textComponent)) {
+        if (!(event.getSource() instanceof Component source) || !isSheetKeySource(source)) {
             return false;
         }
 
+        Component textComponent = editor.getTextComponent();
         KeyEvent forwarded = new KeyEvent(
                 textComponent,
                 event.getID(),
@@ -567,6 +571,10 @@ public final class SwingSheetView extends JPanel implements SheetView {
         textComponent.dispatchEvent(forwarded);
         event.consume();
         return true;
+    }
+
+    private boolean isSheetKeySource(Component source) {
+        return source == this || source == editor || SwingUtilities.isDescendingFrom(source, sheetPane);
     }
 
     @Override

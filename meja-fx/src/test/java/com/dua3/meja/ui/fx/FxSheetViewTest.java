@@ -9,8 +9,13 @@ import com.dua3.meja.model.generic.GenericWorkbook;
 import com.dua3.meja.model.generic.GenericWorkbookFactory;
 import com.dua3.utility.data.Color;
 import com.dua3.utility.fx.PlatformHelper;
+import com.dua3.utility.fx.controls.TextEditorPane;
 import com.dua3.utility.math.geometry.Rectangle2f;
+import com.dua3.utility.text.FontDef;
+import com.dua3.utility.text.FontUtil;
+import com.dua3.utility.ui.RichTextEditorModel;
 import javafx.application.Platform;
+import javafx.event.Event;
 import javafx.geometry.Bounds;
 import javafx.geometry.Rectangle2D;
 import javafx.scene.Node;
@@ -18,11 +23,23 @@ import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.SnapshotParameters;
 import javafx.scene.canvas.Canvas;
+import javafx.scene.control.ButtonBase;
+import javafx.scene.control.ComboBox;
+import javafx.scene.control.ToggleButton;
+import javafx.scene.control.ToolBar;
+import javafx.scene.control.skin.ComboBoxListViewSkin;
 import javafx.scene.image.PixelReader;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
+import javafx.scene.input.MouseButton;
+import javafx.scene.input.MouseEvent;
+import javafx.scene.input.PickResult;
 import javafx.scene.layout.CornerRadii;
 import javafx.scene.layout.Pane;
 import javafx.scene.layout.Region;
 import javafx.stage.Screen;
+import javafx.stage.Stage;
+import javafx.stage.Window;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.MethodOrderer;
@@ -34,6 +51,8 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
@@ -43,13 +62,261 @@ import static org.junit.jupiter.api.Assertions.*;
 class FxSheetViewTest {
 
     @BeforeAll
-    static void initJavaFx() {
+    static void initJavaFx() throws Exception {
         try {
             Platform.startup(() -> {});
         } catch (IllegalStateException ignored) {
             // Already started
         }
+        runOnFxThread(() -> Platform.setImplicitExit(false));
     }
+
+    @Test
+    void floatingToolbarButtonsReturnFocusToTheCellEditor() throws Exception {
+        withFloatingEditor(fixture -> {
+            var buttons = fixture.toolbar().getItems().stream()
+                    .filter(ButtonBase.class::isInstance).map(ButtonBase.class::cast).toList();
+            assertEquals(11, buttons.size());
+            for (var button : buttons) {
+                assertFalse(button.isFocusTraversable(), button.getTooltip().getText());
+            }
+        }, fixture -> click(toolbarButton(fixture.toolbar(), "Increase indentation")));
+    }
+
+    @Test
+    void clickingAToolbarToggleReturnsFocusFromTheFontSizeField() throws Exception {
+        withFloatingEditor(fixture -> {
+            var sizes = toolbarComboBox(fixture.toolbar(), true);
+            sizes.requestFocus();
+            assertSame(sizes, sizes.getScene().getFocusOwner());
+        }, fixture -> {
+            click(toolbarButton(fixture.toolbar(), "Bold"));
+            assertTrue(fixture.editor().isBold());
+        });
+    }
+
+    @Test
+    void clickingADisabledToolbarButtonReturnsFocusFromTheFontSizeField() throws Exception {
+        withFloatingEditor(fixture -> toolbarComboBox(fixture.toolbar(), true).requestFocus(), fixture -> {
+            var undo = toolbarButton(fixture.toolbar(), "Undo");
+            assertTrue(undo.isDisabled());
+            var container = undo.getParent();
+            var center = undo.localToScene(undo.getWidth() / 2, undo.getHeight() / 2);
+            // JavaFX delivers native clicks over disabled buttons to their container.
+            Event.fireEvent(container, new MouseEvent(MouseEvent.MOUSE_RELEASED, center.getX(), center.getY(),
+                    0, 0, MouseButton.PRIMARY, 1, false, false, false, false,
+                    false, false, false, false, false, true, new PickResult(container, center.getX(), center.getY())));
+        });
+    }
+
+    @Test
+    void toolbarFontSelectionReturnsFocusWhenThePopupCloses() throws Exception {
+        withFloatingEditor(fixture -> toolbarComboBox(fixture.toolbar(), false).show(), fixture -> {
+            var fonts = toolbarComboBox(fixture.toolbar(), false);
+            assertTrue(fonts.isShowing());
+            Object previousFont = fonts.getValue();
+            int next = (fonts.getSelectionModel().getSelectedIndex() + 1) % fonts.getItems().size();
+            fonts.getSelectionModel().select(next);
+            fonts.hide();
+            assertNotEquals(previousFont, fonts.getValue());
+            assertEquals(fonts.getValue(), fixture.editor().getFontFamily());
+        });
+    }
+
+    @Test
+    void pressingEnterInTheFontDropdownReturnsFocusEvenWhenTheValueIsUnchanged() throws Exception {
+        withFloatingEditor(fixture -> toolbarComboBox(fixture.toolbar(), false).show(), fixture -> {
+            var fonts = toolbarComboBox(fixture.toolbar(), false);
+            assertTrue(fonts.isShowing());
+            var skin = assertInstanceOf(ComboBoxListViewSkin.class, fonts.getSkin());
+            pressEnter(skin.getPopupContent());
+            assertFalse(fonts.isShowing());
+        });
+    }
+
+    @Test
+    void pressingEnterInTheFontSizeFieldCommitsTheValueAndReturnsFocus() throws Exception {
+        checkFontSizeField(true);
+    }
+
+    @Test
+    void pressingEnterInAnEmbeddedToolbarCommitsTheFontSizeWithoutEndingCellEditing() throws Exception {
+        checkFontSizeField(false);
+    }
+
+    private static void checkFontSizeField(boolean floating) throws Exception {
+        withEditor(floating, fixture -> {
+            var sizes = toolbarComboBox(fixture.toolbar(), true);
+            sizes.requestFocus();
+            sizes.getEditor().setText("23.5");
+        }, fixture -> {
+            pressEnter(toolbarComboBox(fixture.toolbar(), true).getEditor());
+            assertEquals(23.5, fixture.editor().getFontSize());
+            assertEquals("Cell text", fixture.editor().getText().toString());
+        });
+    }
+
+    @Test
+    void toolbarTogglesApplyAndRemoveEachStyleOnSelectedCellText() throws Exception {
+        withFloatingEditor(fixture -> {
+            var editor = fixture.editor();
+            editor.selectRange(1, 4);
+            assertAll(
+                    () -> checkStyleToggle(fixture, "Bold", FontDef::getBold),
+                    () -> checkStyleToggle(fixture, "Italic", FontDef::getItalic),
+                    () -> checkStyleToggle(fixture, "Underline", FontDef::getUnderline),
+                    () -> checkStyleToggle(fixture, "Strike Through", FontDef::getStrikeThrough)
+            );
+        }, fixture -> {});
+    }
+
+    @Test
+    void commitsAndRepaintsFormattingOnlyChangesWhenReopeningTheSameCell() throws Exception {
+        withFloatingEditor(fixture -> {
+            var view = assertInstanceOf(FxSheetView.class, fixture.editor().getScene().getRoot());
+            var cell = view.getSheet().getCurrentCell();
+            click(toolbarButton(fixture.toolbar(), "Bold"));
+            fixture.editor().setTextColor(Color.RED);
+            view.stopEditing(true);
+            assertEquals(Boolean.TRUE, cell.getText().runAt(0).getFontDef().getBold());
+            assertTrue(hasRedText(snapshotRow(view, 0), cellBounds(view, 0, 0)), "first edit is rendered");
+            view.startEditing();
+        }, fixture -> {
+            var view = assertInstanceOf(FxSheetView.class, fixture.editor().getScene().getRoot());
+            assertTrue(fixture.editor().isBold());
+            click(toolbarButton(fixture.toolbar(), "Bold"));
+            click(toolbarButton(fixture.toolbar(), "Italic"));
+            fixture.editor().setTextColor(Color.BLACK);
+            view.stopEditing(true);
+            var text = view.getSheet().getCurrentCell().getText();
+            assertEquals("Cell text", text.toString());
+            assertNotEquals(Boolean.TRUE, text.runAt(0).getFontDef().getBold());
+            assertEquals(Boolean.TRUE, text.runAt(0).getFontDef().getItalic());
+            assertFalse(hasRedText(snapshotRow(view, 0), cellBounds(view, 0, 0)), "second edit is rendered");
+            view.startEditing();
+        });
+    }
+
+    @Test
+    void repaintingACellInvalidatesTheRenderedRowWithoutChangingItsGeometry() throws Exception {
+        runOnFxThread(() -> {
+            var sheet = GenericWorkbookFactory.instance().create().createSheet("Repaint cell");
+            var cell = sheet.getCell(0, 0).set("Cell text");
+            var view = new FxSheetView(sheet);
+            view.resize(600, 300);
+            view.layout();
+            var row = findRow(view, 0);
+            assertNotNull(row);
+            var graphic = assertInstanceOf(Parent.class, row.getGraphic());
+            graphic.layout();
+            assertFalse(graphic.isNeedsLayout());
+
+            var font = cell.getCellStyle().getFont().withColor(Color.RED);
+            cell.set(RichTextEditorModel.toRichText("Cell text", font));
+            view.repaintCell(cell);
+            assertTrue(graphic.isNeedsLayout(), "the cached row graphic must be invalidated");
+            assertTrue(hasRedText(snapshotRow(view, 0), cellBounds(view, 0, 0)));
+        });
+    }
+
+    private static void click(ButtonBase button) {
+        double x = button.getWidth() / 2;
+        double y = button.getHeight() / 2;
+        var pick = new PickResult(button, x, y);
+        Event.fireEvent(button, new MouseEvent(button, button, MouseEvent.MOUSE_PRESSED, x, y, x, y,
+                MouseButton.PRIMARY, 1, false, false, false, false, true, false, false, false, false, true, pick));
+        Event.fireEvent(button, new MouseEvent(button, button, MouseEvent.MOUSE_RELEASED, x, y, x, y,
+                MouseButton.PRIMARY, 1, false, false, false, false, false, false, false, false, false, true, pick));
+    }
+
+    private static void checkStyleToggle(EditorFixture fixture, String name, Function<FontDef, @Nullable Boolean> flag) {
+        var toggle = assertInstanceOf(ToggleButton.class, toolbarButton(fixture.toolbar(), name));
+        assertFalse(toggle.isSelected());
+        toggle.fire();
+        assertTrue(toggle.isSelected(), name);
+        var text = fixture.editor().getText();
+        assertEquals(Boolean.TRUE, flag.apply(text.runAt(1).getFontDef()), name + " was applied");
+        assertNotEquals(Boolean.TRUE, flag.apply(text.runAt(0).getFontDef()));
+        toggle.fire();
+        assertFalse(toggle.isSelected());
+        text = fixture.editor().getText();
+        assertNotEquals(Boolean.TRUE, flag.apply(text.runAt(1).getFontDef()));
+    }
+
+    private static void pressEnter(Node target) {
+        Event.fireEvent(target, new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.ENTER, false, false, false, false));
+        Event.fireEvent(target, new KeyEvent(KeyEvent.KEY_TYPED, "\r", "", KeyCode.UNDEFINED, false, false, false, false));
+        Event.fireEvent(target, new KeyEvent(KeyEvent.KEY_RELEASED, "", "", KeyCode.ENTER, false, false, false, false));
+    }
+
+    private static ButtonBase toolbarButton(ToolBar toolbar, String name) {
+        return toolbar.getItems().stream().filter(ButtonBase.class::isInstance).map(ButtonBase.class::cast)
+                .filter(button -> name.equals(button.getTooltip().getText())).findFirst().orElseThrow();
+    }
+
+    private static ComboBox<?> toolbarComboBox(ToolBar toolbar, boolean editable) {
+        return toolbar.getItems().stream().flatMap(FxSheetViewTest::descendants)
+                .filter(ComboBox.class::isInstance).map(node -> (ComboBox<?>) node)
+                .filter(combo -> combo.isEditable() == editable).findFirst().orElseThrow();
+    }
+
+    private static void withFloatingEditor(Consumer<EditorFixture> setup, Consumer<EditorFixture> action) throws Exception {
+        withEditor(true, setup, action);
+    }
+
+    private static void withEditor(boolean floating, Consumer<EditorFixture> setup, Consumer<EditorFixture> action) throws Exception {
+        var window = new AtomicReference<Stage>();
+        var view = new AtomicReference<FxSheetView>();
+        var fixture = new AtomicReference<EditorFixture>();
+        try {
+            runOnFxThread(() -> {
+                var sheet = GenericWorkbookFactory.instance().create().createSheet("Edit cell");
+                var font = FontUtil.getInstance().getDefaultFont();
+                sheet.getCell(0, 0).set(RichTextEditorModel.toRichText("Cell text", font));
+                view.set(new FxSheetView(sheet));
+                view.get().setEditable(true);
+                if (!floating) {
+                    view.get().toolbarParentProperty().set(new Pane());
+                }
+                window.set(new Stage());
+                window.get().setScene(new Scene(view.get(), 900, 340));
+                window.get().show();
+                view.get().startEditing();
+            });
+            runOnFxThread(() -> {
+                var editor = assertInstanceOf(TextEditorPane.class, view.get().lookup(".text-editor-pane"));
+                var toolbar = Window.getWindows().stream().filter(w -> (w != window.get()) == floating && w.isShowing())
+                        .map(w -> w.getScene().lookup(".tool-bar")).filter(ToolBar.class::isInstance)
+                        .map(ToolBar.class::cast).findFirst().orElseThrow();
+                fixture.set(new EditorFixture(editor, toolbar));
+            });
+            runOnFxThread(() -> {
+                view.get().requestFocus();
+                assertSame(view.get(), window.get().getScene().getFocusOwner());
+                setup.accept(fixture.get());
+            });
+            runOnFxThread(() -> action.accept(fixture.get()));
+            runOnFxThread(() -> {
+                assertSame(fixture.get().editor(), window.get().getScene().getFocusOwner());
+                if (floating) {
+                    var toolbar = fixture.get().toolbar();
+                    assertNotSame(toolbarComboBox(toolbar, true), toolbar.getScene().getFocusOwner());
+                }
+                assertTrue(view.get().getDelegate().isEditing());
+            });
+        } finally {
+            runOnFxThread(() -> {
+                if (view.get() != null) {
+                    view.get().stopEditing(false);
+                }
+                if (window.get() != null) {
+                    window.get().close();
+                }
+            });
+        }
+    }
+
+    private record EditorFixture(TextEditorPane editor, ToolBar toolbar) {}
 
     @Test
     @Order(2)

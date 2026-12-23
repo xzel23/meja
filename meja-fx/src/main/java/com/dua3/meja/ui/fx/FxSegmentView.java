@@ -76,14 +76,17 @@ public final class FxSegmentView extends Control implements SegmentView {
     }
 
     /**
-     * Requests a layout update for a specific row within the segment view.
+     * Refreshes the rendered graphics for a visible row within the segment view.
      *
      * @param i the index of the row for which the layout update is requested
      */
     public void requestLayoutForRow(int i) {
         int flowIndex = getFlowIndex(i);
         if (flowIndex >= 0) {
-            flow.getCell(flowIndex).requestLayout();
+            FxRow row = flow.getVisibleCell(flowIndex);
+            if (row != null) {
+                row.render();
+            }
         }
     }
 

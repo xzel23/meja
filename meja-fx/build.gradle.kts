@@ -14,4 +14,5 @@ dependencies {
     implementation(rootProject.libs.dua3.utility.fx.controls) { exclude(group = "org.openjfx") }
 
     testImplementation(project(":meja-generic"))
+    testRuntimeOnly(rootProject.libs.dua3.utility.fx.icons.ikonli)
 }

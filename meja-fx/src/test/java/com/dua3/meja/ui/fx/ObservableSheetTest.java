@@ -20,6 +20,29 @@ import static org.junit.jupiter.api.Assertions.*;
 class ObservableSheetTest {
 
     @Test
+    void rowNotificationsUseTheConfiguredDispatcher() throws Exception {
+        try (GenericWorkbook wb = GenericWorkbookFactory.instance().create()) {
+            GenericSheet sheet = wb.createSheet("Rows");
+            sheet.getCell(0, 0).set("First row");
+            var tasks = new LinkedBlockingQueue<Runnable>();
+            var observableSheet = new ObservableSheet(sheet, tasks::add);
+            var addedRows = new AtomicInteger();
+            observableSheet.addListener((ListChangeListener<com.dua3.meja.model.Row>) change -> {
+                while (change.next()) {
+                    addedRows.addAndGet(change.getAddedSize());
+                }
+            });
+
+            sheet.getRow(3);
+            Runnable notification = tasks.poll(3, TimeUnit.SECONDS);
+            assertNotNull(notification);
+            assertEquals(0, addedRows.get());
+            notification.run();
+            assertEquals(3, addedRows.get());
+        }
+    }
+
+    @Test
     void delayedSelectionNotificationsKeepTheLatestSelection() throws Exception {
         try (GenericWorkbook wb = GenericWorkbookFactory.instance().create()) {
             GenericSheet sheet = wb.createSheet("Selection");

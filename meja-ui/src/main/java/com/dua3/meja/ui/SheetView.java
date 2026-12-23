@@ -165,6 +165,10 @@ public interface SheetView {
          */
         START_EDITING(SheetView::startEditing),
         /**
+         * Represents the action to clear the selected cell.
+         */
+        CLEAR_CELL(SheetView::clearCurrentCell),
+        /**
          * Represents the action to show the search dialog.
          */
         SHOW_SEARCH_DIALOG(SheetView::showSearchDialog),
@@ -215,6 +219,20 @@ public interface SheetView {
      * this method may have no effect.
      */
     void startEditing();
+
+    /**
+     * Clears the selected cell when the sheet is editable and the cell editor is closed.
+     *
+     * @return true if the clear action was performed
+     */
+    default boolean clearCurrentCell() {
+        SheetViewDelegate delegate = getDelegate();
+        if (!isEditable() || delegate.isEditing()) {
+            return false;
+        }
+        delegate.getCurrentLogicalCell().clear();
+        return true;
+    }
 
     /**
      * Moves the selection rectangle to the top-left cell in the sheet.
