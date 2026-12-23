@@ -16,6 +16,7 @@ import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.image.PixelReader;
 import javafx.scene.layout.Pane;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.MethodOrderer;
 import org.junit.jupiter.api.Order;
@@ -258,7 +259,7 @@ class FxSheetViewTest {
         }
     }
 
-    private static FxRow findRow(Node node, int rowNumber) {
+    private static @Nullable FxRow findRow(Node node, int rowNumber) {
         if (node instanceof FxRow row && row.getItem().rowNumber() == rowNumber) {
             return row;
         }
