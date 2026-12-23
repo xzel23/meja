@@ -3,6 +3,7 @@ package com.dua3.meja.db;
 import com.dua3.meja.model.generic.GenericSheet;
 import com.dua3.meja.model.generic.GenericWorkbook;
 import com.dua3.meja.model.generic.GenericWorkbookFactory;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Constructor;
@@ -149,7 +150,7 @@ class DbMejaUtilTest {
                     private int currentRow = -1;
 
                     @Override
-                    public Object invoke(Object proxy, java.lang.reflect.Method method, Object[] args) throws Throwable {
+                    public Object invoke(Object proxy, java.lang.reflect.Method method, Object @Nullable [] args) throws Throwable {
                         if ("getMetaData".equals(method.getName())) {
                             return meta;
                         }
