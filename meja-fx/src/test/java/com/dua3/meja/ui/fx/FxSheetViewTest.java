@@ -12,10 +12,17 @@ import com.dua3.utility.fx.PlatformHelper;
 import com.dua3.utility.math.geometry.Rectangle2f;
 import javafx.application.Platform;
 import javafx.geometry.Bounds;
+import javafx.geometry.Rectangle2D;
 import javafx.scene.Node;
 import javafx.scene.Parent;
+import javafx.scene.Scene;
+import javafx.scene.SnapshotParameters;
+import javafx.scene.canvas.Canvas;
 import javafx.scene.image.PixelReader;
+import javafx.scene.layout.CornerRadii;
 import javafx.scene.layout.Pane;
+import javafx.scene.layout.Region;
+import javafx.stage.Screen;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.MethodOrderer;
@@ -27,6 +34,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -54,8 +62,115 @@ class FxSheetViewTest {
         checkTextOverflowOnFxThread(HAlign.ALIGN_RIGHT, 3, 2, 1, 0);
     }
 
+    @Test
+    @Order(2)
+    void wideScrollbarThumbUsesRectangularBackgrounds() throws Exception {
+        runOnFxThread(() -> {
+            GenericWorkbook wb = GenericWorkbookFactory.instance().create();
+            FxSheetView view = new FxSheetView(wb.createSheet("Wide scrollbar"));
+            var bar = view.getHScrollbar();
+            bar.setMax(100);
+            bar.setVisibleAmount(100);
+            new Scene(new Pane(bar));
+            bar.applyCss();
+            bar.resize(4600, 16);
+            bar.layout();
+
+            Region thumb = assertInstanceOf(Region.class, bar.lookup(".thumb"));
+            assertTrue(thumb.getWidth() > 4096);
+            var background = thumb.getBackground();
+            assertNotNull(background);
+            assertFalse(background.getFills().isEmpty());
+            for (var fill : background.getFills()) {
+                assertEquals(CornerRadii.EMPTY, fill.getRadii());
+            }
+        });
+    }
+
+    @Test
+    @Order(2)
+    void wideSheetKeepsRowTexturesWithinBudgetAfterResizeAndScroll() throws Exception {
+        runOnFxThread(() -> {
+            GenericWorkbook wb = GenericWorkbookFactory.instance().create();
+            GenericSheet sheet = wb.createSheet("Wide backgrounds");
+            sheet.setColumnWidth(0, 80);
+            sheet.setColumnWidth(1, 5000);
+            sheet.setColumnWidth(2, 6000);
+            sheet.splitAt(0, 1);
+            var frozen = wb.getCellStyle("Frozen");
+            frozen.setFillPattern(FillPattern.SOLID);
+            frozen.setFillFgColor(Color.RED);
+            var first = wb.getCellStyle("First scrollable");
+            first.setFillPattern(FillPattern.SOLID);
+            first.setFillFgColor(Color.GREEN);
+            var last = wb.getCellStyle("Last scrollable");
+            last.setFillPattern(FillPattern.SOLID);
+            last.setFillFgColor(Color.BLUE);
+            sheet.getCell(0, 0).set("Frozen").setCellStyle(frozen);
+            sheet.getCell(0, 1).setCellStyle(first);
+            sheet.getCell(0, 2).setCellStyle(last);
+
+            FxSheetView view = new FxSheetView(sheet);
+            view.resize(800, 240);
+            view.layout();
+            assertRowTextureSizes(view);
+
+            view.resize(4600, 240);
+            view.layout();
+            assertRowTextureSizes(view);
+            int split = (int) Math.ceil(view.getDelegate().getSplitXInPixels());
+            assertRowPixel(view, split - 10, 0xFFFF0000);
+            assertRowPixel(view, split + 10, 0xFF008000);
+            assertRowPixel(view, 4200, 0xFF008000);
+
+            view.getHScrollbar().setValue(5100);
+            view.layout();
+            assertRowTextureSizes(view);
+            assertRowPixel(view, split - 10, 0xFFFF0000);
+            assertRowPixel(view, split + 10, 0xFF0000FF);
+            assertRowPixel(view, 4200, 0xFF0000FF);
+        });
+    }
+
+    private static void assertRowTextureSizes(FxSheetView view) {
+        double outputScale = Math.ceil(Screen.getScreens().stream()
+                .mapToDouble(screen -> Math.max(screen.getOutputScaleX(), screen.getOutputScaleY()))
+                .max().orElse(1.0));
+        var canvases = descendants(view).filter(FxRow.class::isInstance).map(FxRow.class::cast)
+                .flatMap(row -> {
+                    Parent graphic = (Parent) row.getGraphic();
+                    graphic.layout();
+                    return descendants(graphic);
+                })
+                .filter(Canvas.class::isInstance).map(Canvas.class::cast).toList();
+        assertFalse(canvases.isEmpty());
+        for (Canvas canvas : canvases) {
+            assertTrue(canvas.getWidth() * outputScale <= 4096, () -> "oversized row canvas width: " + canvas.getWidth());
+            assertTrue(canvas.getHeight() * outputScale <= 4096, () -> "oversized row canvas height: " + canvas.getHeight());
+        }
+    }
+
+    private static Stream<Node> descendants(Node node) {
+        return node instanceof Parent parent
+                ? Stream.concat(Stream.of(node), parent.getChildrenUnmodifiable().stream().flatMap(FxSheetViewTest::descendants))
+                : Stream.of(node);
+    }
+
+    private static void assertRowPixel(FxSheetView view, int x, int color) {
+        FxRow row = findRow(view, 0);
+        assertNotNull(row);
+        var params = new SnapshotParameters();
+        params.setViewport(new Rectangle2D(x, Math.floor(row.getRowHeightInPixels() / 2), 1, 1));
+        assertEquals(color, row.getGraphic().snapshot(params, null).getPixelReader().getArgb(0, 0),
+                () -> "row fill at x=" + x + ", horizontal scroll=" + view.getHScrollbar().getValue());
+    }
+
     private static void checkTextOverflowOnFxThread(HAlign alignment, int source, int adjacent, int twoAway, int threeAway) throws Exception {
-        var task = new FutureTask<Void>(() -> checkTextOverflow(alignment, source, adjacent, twoAway, threeAway), null);
+        runOnFxThread(() -> checkTextOverflow(alignment, source, adjacent, twoAway, threeAway));
+    }
+
+    private static void runOnFxThread(Runnable action) throws Exception {
+        var task = new FutureTask<Void>(action, null);
         Platform.runLater(task);
         task.get(10, TimeUnit.SECONDS);
     }

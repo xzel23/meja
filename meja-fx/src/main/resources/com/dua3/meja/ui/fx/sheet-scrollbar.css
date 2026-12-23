@@ -1,0 +1,4 @@
+/* Rounded thumbs can require a mask wider than Prism's texture limit. */
+.scroll-bar > .thumb {
+    -fx-background-radius: 0;
+}

@@ -6,12 +6,13 @@ import com.dua3.meja.ui.CellRenderer;
 import com.dua3.meja.ui.SegmentViewDelegate;
 import com.dua3.meja.ui.SheetViewDelegate;
 import com.dua3.utility.data.Color;
-import com.dua3.utility.fx.FxGraphics;
-import com.dua3.utility.fx.FxUtil;
 import com.dua3.utility.fx.PlatformHelper;
-import com.dua3.utility.math.geometry.AffineTransformation2f;
+import com.dua3.utility.fx.controls.TiledCanvas;
 import com.dua3.utility.math.geometry.Rectangle2f;
 import com.dua3.utility.ui.Graphics;
+import javafx.beans.property.DoubleProperty;
+import javafx.beans.property.SimpleDoubleProperty;
+import javafx.geometry.Rectangle2D;
 import javafx.geometry.Side;
 import javafx.scene.Node;
 import javafx.scene.canvas.Canvas;
@@ -21,7 +22,6 @@ import javafx.scene.control.Skin;
 import javafx.scene.control.Skinnable;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.AnchorPane;
-import javafx.scene.transform.Affine;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.jspecify.annotations.Nullable;
@@ -41,22 +41,22 @@ public final class FxRow extends IndexedCell<FxRow.Index> {
      * A container for rendering graphical content of a row in a sheet view.
      * The FxRowGraphics class is responsible for managing and displaying
      * the graphical representations of the left and right segments of a row
-     * within a sheet. It uses two canvases to separately handle these
+     * within a sheet. It uses two tiled canvases to separately handle these
      * segments and applies transformations to align and scale the content.
      * <p>
      * This class extends {@code AnchorPane}, providing layout functionality
      * for placing its graphical components.
      */
     public static final class FxRowGraphics extends AnchorPane {
-        private final Canvas left;
-        private final Canvas right;
+        private final TiledCanvas left = new TiledCanvas();
+        private final TiledCanvas right = new TiledCanvas();
+        private final DoubleProperty viewportWidth = new SimpleDoubleProperty();
+        private final FxRow row;
+        private double rightContentWidth;
 
         FxRowGraphics(FxRow fxRow) {
-            left = new Canvas();
-            right = new Canvas();
-
-            getChildren().addAll(left, right);
-            left.toFront();
+            row = fxRow;
+            getChildren().addAll(right, left);
 
             right.translateXProperty().bind(
                     left.layoutXProperty()
@@ -65,49 +65,35 @@ public final class FxRow extends IndexedCell<FxRow.Index> {
                                     .multiply(fxRow.fxSheetView.sheetScaleXProperty())
                             )
             );
+            viewportWidth.bind(fxRow.fxSegmentView.getFlow().widthProperty());
+            viewportWidth.addListener(ignored -> requestLayout());
+            right.translateXProperty().addListener(ignored -> requestLayout());
+            sceneProperty().addListener((obs, oldScene, scene) -> {
+                if (scene == null) {
+                    left.paint(Rectangle2D.EMPTY);
+                    right.paint(Rectangle2D.EMPTY);
+                }
+                requestLayout();
+            });
         }
 
-        void setSize(SegmentViewDelegate segmentDelegateLeft, SegmentViewDelegate segmentDelegateRight, float rowY, float rowHeightInPoints) {
-            SheetViewDelegate sheetViewDelegate = segmentDelegateLeft.getSheetViewDelegate();
-
-            // --- left canvas settings ---
-            left.setWidth(segmentDelegateLeft.getWidthInPixels());
-            left.setHeight(rowHeightInPoints);
-
-            float sx = sheetViewDelegate.getScale().sx();
-            float sy = sheetViewDelegate.getScale().sy();
-            float tx = sheetViewDelegate.getRowLabelWidthInPoints();
-            float ty = -rowY;
-
-            GraphicsContext g2dLeft = left.getGraphicsContext2D();
-
-            g2dLeft.setTransform(IDENTITY_TRANSFORMATION);
-            g2dLeft.scale(sx, sy);
-            g2dLeft.translate(tx, ty);
-
-            // --- right canvas settings ---
-            right.setWidth(Math.max(getWidth() - segmentDelegateLeft.getWidthInPixels(), segmentDelegateRight.getWidthInPixels()));
-            right.setHeight(rowHeightInPoints);
-
-            tx = -segmentDelegateRight.getSheetViewDelegate().getSplitXInPoints();
-
-            GraphicsContext g2dRight = right.getGraphicsContext2D();
-
-            g2dRight.setTransform(IDENTITY_TRANSFORMATION);
-            g2dRight.scale(sx, sy);
-            g2dRight.translate(tx, ty);
+        void update(double leftWidth, double rightWidth, double height) {
+            left.resize(leftWidth, height);
+            rightContentWidth = rightWidth;
+            left.setCanvasPainter((canvas, bounds) -> row.paint(Side.LEFT, canvas, bounds, left.getWidth()));
+            right.setCanvasPainter((canvas, bounds) -> row.paint(Side.RIGHT, canvas, bounds, right.getWidth()));
+            requestLayout();
         }
 
-        FxCellGraphics getGraphicsContext(Side side) {
-            return new FxCellGraphics(getCanvas(side));
-        }
-
-        private Canvas getCanvas(Side side) {
-            return switch (side) {
-                case LEFT -> left;
-                case RIGHT -> right;
-                default -> throw new IllegalStateException("invalid value for side: " + side);
-            };
+        @Override
+        protected void layoutChildren() {
+            double width = viewportWidth.get();
+            double height = left.getHeight();
+            double split = Math.min(width, left.getWidth());
+            double rightX = right.getTranslateX();
+            right.resize(Math.max(rightContentWidth, width - rightX), height);
+            left.paint(new Rectangle2D(0, 0, split, height));
+            right.paint(new Rectangle2D(split - rightX, 0, width - split, height));
         }
     }
 
@@ -120,8 +106,6 @@ public final class FxRow extends IndexedCell<FxRow.Index> {
      * @param row       The row of the sheet.
      */
     public record Index(int rowIndex, int rowNumber, @Nullable Row row) {}
-
-    private static final Affine IDENTITY_TRANSFORMATION = FxUtil.convert(AffineTransformation2f.identity());
 
     private final FxSheetView fxSheetView;
     private final FxSegmentView fxSegmentView;
@@ -283,176 +267,120 @@ public final class FxRow extends IndexedCell<FxRow.Index> {
         LOG.trace("render()");
         PlatformHelper.checkApplicationThread();
         try (var ignored = fxSheetView.getDelegate().readLock("FxRow.render()")) {
-            if (!(getGraphic() instanceof FxRowGraphics fxrg)) {
+            if (getGraphic() instanceof FxRowGraphics fxrg) {
+                fxrg.setVisible(!isEmpty());
+                fxrg.update(getWidthInPixels(Side.LEFT), getWidthInPixels(Side.RIGHT), getRowHeightInPixels());
+            }
+        }
+    }
+
+    private void paint(Side side, Canvas canvas, Rectangle2D bounds, double widthInPixels) {
+        FxSheetViewDelegate delegate = fxSheetView.getDelegate();
+        try (var ignored = delegate.readLock("FxRow.paint()")) {
+            Index item = getItem();
+            if (item.rowIndex() == ROW_INDEX_UNUSED) {
                 return;
             }
+            SegmentViewDelegate segment = getSegmentViewDelegate(side);
+            float xOffset = side == Side.LEFT ? delegate.getRowLabelWidthInPoints() : -delegate.getSplitXInPoints();
+            float y = item.row() == null ? 0 : delegate.getRowPos(item.rowNumber());
+            float sx = delegate.getScale().sx();
+            float width = (float) (widthInPixels / sx);
+            int firstColumn = Math.max(segment.getStartColumn(),
+                    delegate.getColumnNumberFromX((float) (bounds.getMinX() / sx) - xOffset, false));
+            int lastColumn = delegate.getColumnNumberFromX((float) (bounds.getMaxX() / sx) - xOffset, false);
+            if (side == Side.LEFT) {
+                lastColumn = Math.min(lastColumn, segment.getEndColumn() - 1);
+            }
 
-            Index item = getItem();
-            float rowY = switch (item.rowIndex()) {
-                case ROW_INDEX_COLUMN_LABELS, ROW_INDEX_SPLIT_LINE, ROW_INDEX_UNUSED -> 0;
-                default -> fxSheetView.getDelegate().getRowPos(item.rowNumber());
-            };
-
-            fxrg.setSize(
-                    fxSegmentView.getSegmentDelegateLeft(),
-                    fxSegmentView.getSegmentDelegateRight(),
-                    rowY,
-                    getRowHeightInPixels()
-            );
-            switch (item.rowIndex()) {
-                case ROW_INDEX_UNUSED -> renderEmpty(fxrg);
-                case ROW_INDEX_COLUMN_LABELS -> renderColumnLabels(fxrg);
-                case ROW_INDEX_SPLIT_LINE -> renderSplitLine(fxrg);
-                default -> renderRow(fxrg);
+            GraphicsContext context = canvas.getGraphicsContext2D();
+            context.scale(sx, delegate.getScale().sy());
+            context.translate(xOffset, -y);
+            try (FxCellGraphics graphics = new FxCellGraphics(canvas)) {
+                switch (item.rowIndex()) {
+                    case ROW_INDEX_COLUMN_LABELS -> renderColumnLabels(graphics, side, segment, firstColumn, lastColumn);
+                    case ROW_INDEX_SPLIT_LINE -> renderSplitLine(graphics, -xOffset, width);
+                    default -> renderRow(graphics, side, segment, item, y, width, firstColumn, lastColumn);
+                }
             }
         }
     }
 
-    private void renderRow(FxRowGraphics fxrg) {
-        renderRow(Side.LEFT, fxrg);
-        renderRow(Side.RIGHT, fxrg);
-    }
-
-    private void renderSplitLine(FxRowGraphics fxrg) {
-        renderSplitLine(Side.LEFT, fxrg);
-        renderSplitLine(Side.RIGHT, fxrg);
-    }
-
-    private void renderColumnLabels(FxRowGraphics fxrg) {
-        renderColumnLabels(Side.LEFT, fxrg);
-        renderColumnLabels(Side.RIGHT, fxrg);
-    }
-
-    private static void renderEmpty(FxRowGraphics fxrg) {
-        fxrg.setVisible(false);
-    }
-
-    private void renderRow(Side side, FxRowGraphics fxrg) {
-        fxrg.setVisible(true);
-
-        Index index = getItem();
-        Row row = index.row();
+    private void renderRow(FxCellGraphics graphics, Side side, SegmentViewDelegate segment, Index item,
+                           float y, float width, int firstColumn, int lastColumn) {
+        Row row = item.row();
         assert row != null;
-
-        FxSheetViewDelegate svDelegate = fxSheetView.getDelegate();
-        SegmentViewDelegate segmentViewDelegate = getSegmentViewDelegate(side);
-
-        int i = index.rowNumber();
-
-        float x = svDelegate.getColumnPos(segmentViewDelegate.getStartColumn());
-        float y = svDelegate.getRowPos(i);
+        SheetViewDelegate delegate = segment.getSheetViewDelegate();
+        int i = item.rowNumber();
+        float x = delegate.getColumnPos(segment.getStartColumn());
         float h = row.getRowHeight();
 
-        try (FxCellGraphics g = fxrg.getGraphicsContext(side)) {
-            // get w from size of row on screen which may exceed the actual sheet width
-            float sheetX = -getSegmentViewDelegate(side).getXOffset();
-            float w = g.getWidth() / svDelegate.getScale().sx();
-            float maxX = sheetX + w;
-            int maxJ = fxSheetView.getColumnFromXInPoints(maxX);
+        graphics.setFill(delegate.getBackground());
+        graphics.fillRect(x, y, width, h);
 
-            // clear background
-            g.setFill(svDelegate.getBackground());
-            g.fillRect(x, y, w, h);
+        graphics.setStroke(delegate.getGridColor(), delegate.get1PxHeightInPoints());
+        graphics.strokeLine(x, y + h, x + width, y + h);
 
-            // draw grid lines
-            g.setStroke(svDelegate.getGridColor(), svDelegate.get1PxHeightInPoints());
-            g.strokeLine(x, y + h, x + w, y + h); // horizontal
+        graphics.setStroke(delegate.getGridColor(), delegate.get1PxWidthInPoints());
+        for (int j = firstColumn; j <= lastColumn; j++) {
+            float xj = delegate.getColumnPos(j);
+            graphics.strokeLine(xj, y, xj, y + h);
+        }
 
-            g.setStroke(svDelegate.getGridColor(), svDelegate.get1PxWidthInPoints());
-            for (int j = segmentViewDelegate.getStartColumn(); j <= maxJ; j++) {
-                float xj = svDelegate.getColumnPos(j);
-                if (side == Side.LEFT && xj > maxX) {
-                    // when rendering the part left of the split, stop when the split is reached
-                    break;
-                }
-                g.strokeLine(xj, y, xj, y + h); // vertical
+        if (side == Side.LEFT) {
+            float labelWidth = delegate.getRowLabelWidthInPoints();
+            delegate.drawLabel(graphics, new Rectangle2f(x - labelWidth, y, labelWidth, h), delegate.getRowName(i));
+        }
+
+        // A merged cell or overflowing text can reach the tile from another column.
+        List<Cell> cells = new ArrayList<>();
+        int endColumn = Math.min(segment.getEndColumn(), row.getColumnCount());
+        for (int j = segment.getStartColumn(); j < endColumn; j++) {
+            row.getCellIfExists(j).ifPresent(cell -> cells.add(cell.getLogicalCell()));
+        }
+        CellRenderer cellRenderer = new CellRenderer(delegate) {
+            @Override
+            protected void drawCellText(Graphics g, Rectangle2f textRect, Supplier<Rectangle2f> clip, Runnable draw) {
+                graphics.drawWithTextClip(textRect, clip, draw);
             }
+        };
+        cellRenderer.drawCells(graphics, cells);
 
-            //  draw row label
-            if (side == Side.LEFT) {
-                float rowLabelWidthInPoints = svDelegate.getRowLabelWidthInPoints();
-                Rectangle2f r = new Rectangle2f(
-                        x - rowLabelWidthInPoints,
-                        y,
-                        rowLabelWidthInPoints,
-                        h
-                );
-                svDelegate.drawLabel(g, r, svDelegate.getRowName(i));
-            }
+        if (segment.hasVLine()) {
+            graphics.setFill(Color.BLACK);
+            graphics.fillRect(delegate.getSplitXInPoints(), y, delegate.getSplitLineWidthInPoints(), h);
+        }
 
-            //  iterate over columns and draw cells
-            List<Cell> cells = new ArrayList<>();
-            CellRenderer cellRenderer = new CellRenderer(svDelegate) {
-                @Override
-                protected void drawCellText(Graphics graphics, Rectangle2f textRect, Supplier<Rectangle2f> clip, Runnable draw) {
-                    g.drawWithTextClip(textRect, clip, draw);
-                }
-            };
-            for (int j = segmentViewDelegate.getStartColumn(); j <= maxJ; j++) {
-                row.getCellIfExists(j).ifPresent(cell -> cells.add(cell.getLogicalCell()));
-            }
-            cellRenderer.drawCells(g, cells);
-
-            // draw the vertical split line
-            if (segmentViewDelegate.hasVLine()) {
-                g.setFill(Color.BLACK);
-                float xSplit = fxSheetView.getDelegate().getSplitXInPoints();
-                g.fillRect(xSplit, y, svDelegate.getSplitLineWidthInPoints(), h);
-            }
-
-            Cell cell = svDelegate.getCurrentLogicalCell();
-            if (cell.getRowNumber() - 1 <= i && cell.getRowNumber() + cell.getVerticalSpan() >= i) {
-                cellRenderer.drawSelection(g, cell);
-            }
+        Cell cell = delegate.getCurrentLogicalCell();
+        if (cell.getRowNumber() - 1 <= i && cell.getRowNumber() + cell.getVerticalSpan() >= i) {
+            cellRenderer.drawSelection(graphics, cell);
         }
     }
 
-    private void renderColumnLabels(Side side, FxRowGraphics fxrg) {
-        FxSheetViewDelegate svDelegate = fxSheetView.getDelegate();
-        SegmentViewDelegate segmentViewDelegate = getSegmentViewDelegate(side);
+    private void renderColumnLabels(Graphics graphics, Side side, SegmentViewDelegate segment,
+                                    int firstColumn, int lastColumn) {
+        SheetViewDelegate delegate = segment.getSheetViewDelegate();
+        float h = delegate.getColumnLabelHeightInPoints();
+        if (side == Side.LEFT) {
+            float labelWidth = delegate.getRowLabelWidthInPoints();
+            graphics.setFill(delegate.getLabelBackgroundColor());
+            graphics.fillRect(-labelWidth, 0, labelWidth, h);
+        }
+        for (int j = firstColumn; j <= lastColumn; j++) {
+            float x = delegate.getColumnPos(j);
+            float width = delegate.getColumnPos(j + 1) - x;
+            delegate.drawLabel(graphics, new Rectangle2f(x, 0, width, h), delegate.getColumnName(j));
+        }
 
-        try (FxGraphics g = fxrg.getGraphicsContext(side)) {
-            float h = svDelegate.getColumnLabelHeightInPoints();
-            float y = 0;
-            float sheetX = -getSegmentViewDelegate(side).getXOffset();
-            float w = g.getWidth() / svDelegate.getScale().sx();
-            float maxX = sheetX + w;
-            int maxJ = fxSheetView.getColumnFromXInPoints(maxX);
-
-            // draw the top left corner
-            if (segmentViewDelegate.getStartColumn() == 0) {
-                float wj = svDelegate.getRowLabelWidthInPoints();
-                float xj = -svDelegate.getRowLabelWidthInPoints();
-                g.setFill(svDelegate.getLabelBackgroundColor());
-                g.fillRect(xj, y, wj, h);
-            }
-            //  iterate over columns
-            for (int j = segmentViewDelegate.getStartColumn(); j <= maxJ; j++) {
-                //  draw column label
-                float xj = svDelegate.getColumnPos(j);
-                float wj = svDelegate.getColumnPos(j + 1) - xj;
-                Rectangle2f r = new Rectangle2f(xj, y, wj, h);
-                svDelegate.drawLabel(g, r, svDelegate.getColumnName(j));
-            }
-
-            // draw split line
-            if (segmentViewDelegate.hasVLine()) {
-                g.setFill(Color.BLACK);
-                float xSplit = svDelegate.getColumnPos(segmentViewDelegate.getEndColumn());
-                g.fillRect(xSplit, y, svDelegate.getSplitLineWidthInPoints(), h);
-            }
+        if (segment.hasVLine()) {
+            graphics.setFill(Color.BLACK);
+            graphics.fillRect(delegate.getSplitXInPoints(), 0, delegate.getSplitLineWidthInPoints(), h);
         }
     }
 
-    private void renderSplitLine(Side side, FxRowGraphics fxrg) {
-        FxSheetViewDelegate svDelegate = fxSheetView.getDelegate();
-        try (FxGraphics g = fxrg.getGraphicsContext(side)) {
-            g.setFill(Color.BLACK);
-            float sheetX = -getSegmentViewDelegate(side).getXOffset();
-            float w = g.getWidth() / svDelegate.getScale().sx();
-            float rowHeight = getRowHeightInPoints();
-            g.fillRect(sheetX, 0, w, rowHeight);
-        }
+    private void renderSplitLine(Graphics graphics, float x, float width) {
+        graphics.setFill(Color.BLACK);
+        graphics.fillRect(x, 0, width, getRowHeightInPoints());
     }
 
     private void onMousePressed(MouseEvent evt) {

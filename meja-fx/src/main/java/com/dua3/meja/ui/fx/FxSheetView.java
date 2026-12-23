@@ -73,14 +73,16 @@ import java.util.Optional;
 public final class FxSheetView extends StackPane implements SheetView {
     private static final Logger LOG = LogManager.getLogger(FxSheetView.class);
     private static final double FLOATING_TOOLBAR_GAP = 4.0;
+    private static final String SCROLLBAR_STYLESHEET = Objects.requireNonNull(
+            FxSheetView.class.getResource("sheet-scrollbar.css")).toExternalForm();
 
     private final ObservableSheet observableSheet;
     private final FxSheetViewDelegate delegate;
     private final FxSegmentView topSegment;
     private final FxSegmentView bottomSegment;
 
-    private final ScrollBar hScrollbar = new ScrollBar();
-    private final ScrollBar vScrollbar = new ScrollBar();
+    private final ScrollBar hScrollbar = createScrollbar();
+    private final ScrollBar vScrollbar = createScrollbar();
     private final TextEditorPane editor = new TextEditorPane();
 
     private final Region leftSpacer = new Region();
@@ -239,6 +241,12 @@ public final class FxSheetView extends StackPane implements SheetView {
                 });
             }
         });
+    }
+
+    private static ScrollBar createScrollbar() {
+        ScrollBar bar = new ScrollBar();
+        bar.getStylesheets().add(SCROLLBAR_STYLESHEET);
+        return bar;
     }
 
     private void updateLeftSpacer() {

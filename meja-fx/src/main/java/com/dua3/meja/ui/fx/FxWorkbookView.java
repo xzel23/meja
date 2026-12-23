@@ -60,6 +60,18 @@ public class FxWorkbookView extends BorderPane implements WorkbookView<FxSheetVi
     private final BooleanProperty editableProperty = new SimpleBooleanProperty(false);
     private final ObjectProperty<@Nullable Pane> toolbarParentProperty = new SimpleObjectProperty<>();
 
+    private static final class SheetTab extends Tab {
+        private final FxSheetView sheetView;
+
+        SheetTab(FxSheetView sheetView) {
+            super(sheetView.getSheet().getSheetName());
+            this.sheetView = sheetView;
+            setClosable(false);
+            // Prism can force canvas rendering even inside hidden tab content.
+            selectedProperty().addListener((obs, wasSelected, selected) -> setContent(selected ? sheetView : null));
+        }
+    }
+
     /**
      * Construct a new {@code WorkbookView}.
      */
@@ -68,10 +80,11 @@ public class FxWorkbookView extends BorderPane implements WorkbookView<FxSheetVi
         content.setSide(Side.BOTTOM);
         content.getSelectionModel().selectedItemProperty().addListener((v, o, n) -> {
             Workbook workbook = workbookProperty.get();
-            if (workbook != null && n != null && n.getContent() instanceof FxSheetView sv) {
-                workbook.setCurrentSheet(sv.getSheet());
-                currentViewProperty.set(sv);
-                Platform.runLater(sv::requestFocus);
+            FxSheetView sheetView = n == null ? null : getSheetView(n);
+            if (workbook != null && sheetView != null) {
+                workbook.setCurrentSheet(sheetView.getSheet());
+                currentViewProperty.set(sheetView);
+                Platform.runLater(sheetView::requestFocus);
             }
         });
         currentViewProperty.addListener((v, o, n) -> {
@@ -134,8 +147,7 @@ public class FxWorkbookView extends BorderPane implements WorkbookView<FxSheetVi
         return Optional.of(content)
                 .map(TabPane::getSelectionModel)
                 .map(SelectionModel::getSelectedItem)
-                .map(Tab::getContent)
-                .map(node -> node instanceof FxSheetView sv ? sv : null);
+                .map(FxWorkbookView::getSheetView);
     }
 
     @Override
@@ -147,16 +159,20 @@ public class FxWorkbookView extends BorderPane implements WorkbookView<FxSheetVi
 
     /**
      * Creates a stream of {@link FxSheetView} instances from the tabs of the current workbook view.
-     * The method filters through the tabs, extracts their content, checks if the content is
-     * an instance of {@link FxSheetView}, and includes only non-null values in the resulting stream.
      *
      * @return a {@link Stream} of {@link FxSheetView} instances representing the views for each tab
      */
     private Stream<FxSheetView> streamViews() {
         return content.getTabs().stream()
-                .map(Tab::getContent)
-                .map(node -> node instanceof FxSheetView sv ? sv : null)
+                .map(FxWorkbookView::getSheetView)
                 .filter(Objects::nonNull);
+    }
+
+    private static @Nullable FxSheetView getSheetView(Tab tab) {
+        if (tab instanceof SheetTab sheetTab) {
+            return sheetTab.sheetView;
+        }
+        return tab.getContent() instanceof FxSheetView sheetView ? sheetView : null;
     }
 
     /**
@@ -221,9 +237,7 @@ public class FxWorkbookView extends BorderPane implements WorkbookView<FxSheetVi
                                 sheetView.toolbarParentProperty().bind(toolbarParentProperty);
                                 sheetView.editableProperty().bind(editableProperty);
                                 sheetView.setAllowOpenLinks(true);
-                                Tab tab = new Tab(sheet.getSheetName(), sheetView);
-                                tab.setClosable(false);
-                                return tab;
+                                return new SheetTab(sheetView);
                             })
                             .toList()
             );

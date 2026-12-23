@@ -3,13 +3,15 @@ package com.dua3.meja.ui.fx;
 import com.dua3.meja.model.generic.GenericSheet;
 import com.dua3.meja.model.generic.GenericWorkbook;
 import com.dua3.meja.model.generic.GenericWorkbookFactory;
-import com.dua3.utility.fx.PlatformHelper;
 import javafx.application.Platform;
+import javafx.scene.control.TabPane;
 import javafx.scene.layout.Pane;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 import java.util.Optional;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -25,8 +27,8 @@ class FxWorkbookViewTest {
     }
 
     @Test
-    void testFxWorkbookViewLifecycle() {
-        PlatformHelper.runAndWait(() -> {
+    void testFxWorkbookViewLifecycle() throws Exception {
+        var task = new FutureTask<Void>(() -> {
             FxWorkbookView view = new FxWorkbookView();
             assertTrue(view.getWorkbook().isEmpty());
             assertTrue(view.getCurrentView().isEmpty());
@@ -62,12 +64,23 @@ class FxWorkbookViewTest {
             assertTrue(optV2.isPresent());
             assertSame(s2, optV2.get().getSheet());
 
+            TabPane tabs = (TabPane) view.getCenter();
+            tabs.getSelectionModel().select(1);
+            assertSame(optV2.get(), view.getCurrentView().orElseThrow());
+            assertSame(optV2.get(), tabs.getTabs().get(1).getContent());
+            assertNull(tabs.getTabs().get(0).getContent());
+            tabs.getSelectionModel().select(0);
+            assertSame(optV1.get(), tabs.getTabs().get(0).getContent());
+            assertNull(tabs.getTabs().get(1).getContent());
+
             assertTrue(view.getViewForSheet("NonExistent").isEmpty());
 
             // Clear workbook
             view.setWorkbook(null);
             assertTrue(view.getWorkbook().isEmpty());
             assertTrue(view.getCurrentView().isEmpty());
-        });
+        }, null);
+        Platform.runLater(task);
+        task.get(10, TimeUnit.SECONDS);
     }
 }
