@@ -373,6 +373,66 @@ class FxSheetViewTest {
 
     @Test
     @Order(1)
+    void rapidDownMovesBringTheSelectedRowIntoViewAtTheBottom() throws Exception {
+        var createView = new FutureTask<>(() -> {
+            GenericWorkbook wb = GenericWorkbookFactory.instance().create();
+            GenericSheet sheet = wb.createSheet("Repeated navigation");
+            sheet.getCell(119, 0).set("Last row");
+            sheet.splitAt(1, 0);
+            for (int i = 1; i < 40; i++) {
+                sheet.setRowHeight(i, 15 + i % 4 * 4);
+            }
+
+            FxSheetView view = new FxSheetView(sheet);
+            var flow = scrollableFlow(view);
+            var cellFactory = flow.getCellFactory();
+            flow.setCellFactory(f -> {
+                FxRow row = cellFactory.call(f);
+                // Without scene CSS, the rows need their skin installed explicitly.
+                row.setSkin(row.createDefaultSkin());
+                return row;
+            });
+            view.resize(800, 280);
+            view.layout();
+            return view;
+        });
+        Platform.runLater(createView);
+        FxSheetView view = createView.get(10, TimeUnit.SECONDS);
+
+        runOnFxThread(() -> {
+            view.layout();
+            var flow = scrollableFlow(view);
+            FxRow last = flow.getLastVisibleCell();
+            assertNotNull(last);
+            int start = last.getItem().rowNumber() - 1;
+            assertTrue(view.setCurrentCell(start, 0));
+
+            // Deliver the selection moves in one FX event, before any queued scroll can run.
+            for (int i = 0; i < 5; i++) {
+                view.move(Direction.SOUTH);
+            }
+            assertEquals(start + 5, view.getSheet().getCurrentCell().getRowNumber());
+            view.scrollToCurrentCell();
+        });
+
+        runOnFxThread(() -> {
+            view.layout();
+            var flow = scrollableFlow(view);
+            int index = view.getSheet().getCurrentCell().getRowNumber() - view.getDelegate().getSplitRow();
+            FxRow selected = flow.getVisibleCell(index);
+            assertNotNull(selected, "the selected row must be visible after the burst of moves");
+            assertEquals(flow.getHeight(), selected.getLayoutY() + selected.getHeight(), 1.0,
+                    "the selected row must be aligned to the bottom of the viewport");
+        });
+    }
+
+    private static VirtualFlowWithHiddenScrollBars<FxRow> scrollableFlow(FxSheetView view) {
+        return descendants(view).filter(FxSegmentView.class::isInstance).map(FxSegmentView.class::cast)
+                .filter(segment -> !segment.isAboveSplit()).findFirst().orElseThrow().getFlow();
+    }
+
+    @Test
+    @Order(1)
     void cellBoundsTrackRenderedRowAfterScrollingToHighRow() throws InterruptedException {
         CountDownLatch finished = new CountDownLatch(1);
         AtomicReference<Throwable> failure = new AtomicReference<>();

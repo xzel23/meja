@@ -39,6 +39,8 @@ public class ObservableSheet extends ObservableListBase<Row> {
     private final IntegerProperty splitRowProperty;
     private final IntegerProperty splitColumnProperty;
     private final ObjectProperty<Cell> currentCellProperty;
+    private final Consumer<Runnable> dispatchCurrentCellChange;
+    private final ThreadLocal<Cell> publishedCurrentCell = new ThreadLocal<>();
 
     /**
      * Constructs an ObservableSheet that wraps a given {@code Sheet}.
@@ -48,7 +50,12 @@ public class ObservableSheet extends ObservableListBase<Row> {
      * @param sheet the sheet to wrap and observe
      */
     public ObservableSheet(Sheet sheet) {
+        this(sheet, Runnable::run);
+    }
+
+    ObservableSheet(Sheet sheet, Consumer<Runnable> dispatchCurrentCellChange) {
         this.sheet = sheet;
+        this.dispatchCurrentCellChange = dispatchCurrentCellChange;
         this.layoutListeners = new java.util.ArrayList<>();
         this.zoomProperty = new SimpleFloatProperty(sheet.getZoom());
         this.currentCellProperty = new SimpleObjectProperty<>(sheet.getCurrentCell());
@@ -57,7 +64,7 @@ public class ObservableSheet extends ObservableListBase<Row> {
         this.splitColumnProperty = new SimpleIntegerProperty(sheet.getSplitColumn());
 
         currentCellProperty.addListener((v, o, n) -> {
-            if (n != o) {
+            if (n != o && n != publishedCurrentCell.get()) {
                 sheet.setCurrentCell(n);
             }
         });
@@ -147,6 +154,17 @@ public class ObservableSheet extends ObservableListBase<Row> {
         return currentCellProperty;
     }
 
+    private void publishCurrentCell() {
+        // Selection may have advanced since this notification was submitted.
+        Cell cell = sheet.getCurrentCell().getLogicalCell();
+        publishedCurrentCell.set(cell);
+        try {
+            currentCellProperty.set(cell);
+        } finally {
+            publishedCurrentCell.remove();
+        }
+    }
+
     @Override
     public boolean equals(@Nullable Object o) {
         if (this == o) return true;
@@ -192,10 +210,8 @@ public class ObservableSheet extends ObservableListBase<Row> {
                     LOG.trace("columns added");
                     columnCountProperty.setValue(sheet.getColumnCount());
                 }
-                case SheetEvent.ActiveCellChanged activeCellChanged when activeCellChanged.newValue() instanceof Cell cell -> {
-                    LOG.trace("active cell changed");
-                    currentCellProperty.set(cell);
-                }
+                case SheetEvent.ActiveCellChanged activeCellChanged when activeCellChanged.newValue() != null ->
+                        dispatchCurrentCellChange.accept(ObservableSheet.this::publishCurrentCell);
                 case SheetEvent.SplitChanged splitChanged -> {
                     LOG.trace("split changed");
                     Pair<Integer, Integer> split = splitChanged.newValue();

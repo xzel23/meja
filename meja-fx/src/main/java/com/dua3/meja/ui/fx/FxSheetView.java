@@ -61,6 +61,7 @@ import java.time.format.FormatStyle;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * The FxSheetView class is responsible for rendering a spreadsheet-like UI component,
@@ -94,6 +95,7 @@ public final class FxSheetView extends StackPane implements SheetView {
 
     private boolean updating = false;
     private boolean editorBoundsUpdateQueued;
+    private final AtomicBoolean selectionScrollQueued = new AtomicBoolean();
     private boolean allowOpenLinks;
     private @Nullable FxRow hoveredLinkRow;
 
@@ -113,7 +115,7 @@ public final class FxSheetView extends StackPane implements SheetView {
         GridPane gridPane = new GridPane();
 
         // Create quadrants
-        this.observableSheet = new ObservableSheet(sheet);
+        this.observableSheet = new ObservableSheet(sheet, Platform::runLater);
 
         ObservableList<Row> topRows = new FilteredList<>(observableSheet, row -> row.getRowNumber() < delegate.getSplitRow());
         ObservableList<Row> bottomRows = new FilteredList<>(observableSheet, row -> row.getRowNumber() >= delegate.getSplitRow());
@@ -460,8 +462,12 @@ public final class FxSheetView extends StackPane implements SheetView {
     @Override
     public void scrollToCurrentCell() {
         LOG.trace("scrollToCurrentCell()");
+        if (!selectionScrollQueued.compareAndSet(false, true)) {
+            return;
+        }
 
         Platform.runLater(() -> {
+            selectionScrollQueued.set(false);
             try (var ignored = delegate.readLock("FxSheetView.scrollToCurrentCell()")) {
                 Cell cell = delegate.getCurrentLogicalCell();
                 int i = cell.getRowNumber();
@@ -473,7 +479,7 @@ public final class FxSheetView extends StackPane implements SheetView {
                     // at least part of the (possibly merged) cell is below the split => scroll row into view
                     VirtualFlowWithHiddenScrollBars<FxRow> flow = bottomSegment.getFlow();
                     LOG.trace("scrolling row {} into view", i);
-                    flow.scrollTo(i - splitRow);
+                    flow.scrollToNearestEdge(i - splitRow);
                 }
 
                 // horizontal scroll

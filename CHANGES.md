@@ -3,8 +3,9 @@
 ## 14.1.0 (in development)
 
 - fix default color not being applied in PoiWorkbook.getColor(Font poiFont, Color dfltColor)
-- fix text overflowing into neighboring cells should be clipped
-- fix exceptions due to invalid texture sizes on macOS when running in scaled resolutions
+- FxSheetView: fix text overflowing into neighboring cells should be clipped
+- FxSheetView: fix exceptions due to invalid texture sizes on macOS when running in scaled resolutions
+- FxSheetView: fix scrolling issues when navigating using cursor keys
 - add font caching to PoiWorkbook
 - add missing @NullMarked in packages for consistency
 - code cleanup

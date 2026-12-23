@@ -9,12 +9,49 @@ import org.apache.logging.log4j.internal.annotation.SuppressFBWarnings;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class ObservableSheetTest {
+
+    @Test
+    void delayedSelectionNotificationsKeepTheLatestSelection() throws Exception {
+        try (GenericWorkbook wb = GenericWorkbookFactory.instance().create()) {
+            GenericSheet sheet = wb.createSheet("Selection");
+            Cell previous = sheet.getCell(1, 0).set("Previous");
+            Cell latest = sheet.getCell(2, 0).set("Latest");
+            ObservableSheet observableSheet = new ObservableSheet(sheet);
+            var selections = new LinkedBlockingQueue<Cell>();
+            observableSheet.currentCellProperty().addListener((obs, oldCell, cell) -> selections.add(cell));
+            var paused = new CountDownLatch(1);
+            var resume = new CountDownLatch(1);
+            observableSheet.addLayoutListener(ignored -> {
+                paused.countDown();
+                try {
+                    resume.await(10, TimeUnit.SECONDS);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+            });
+
+            sheet.setColumnWidth(0, sheet.getDefaultColumnWidth() + 1);
+            try {
+                assertTrue(paused.await(10, TimeUnit.SECONDS));
+                assertTrue(sheet.setCurrentCell(previous));
+                assertTrue(sheet.setCurrentCell(latest));
+            } finally {
+                resume.countDown();
+            }
+
+            assertSame(latest, selections.poll(10, TimeUnit.SECONDS));
+            assertSame(latest, sheet.getCurrentCell());
+        }
+    }
 
     @Test
     void testBasicPropertiesAndListOperations() throws IOException {
