@@ -659,12 +659,6 @@ public abstract class PoiWorkbook extends AbstractWorkbook<PoiSheet, PoiRow, Poi
         }
     }
 
-    private final Cache<PoiCellStyle, PoiFont> poiFontCache = new Cache<>(Cache.ReferenceType.WEAK_REFERENCES, pcs -> new PoiFont(this, pcs.getFont()));
-
-    final PoiFont getFont(PoiCellStyle poiCellStyle) {
-        return poiFontCache.get(poiCellStyle);
-    }
-
     /**
      * Implementation of {@code PoiWorkbook} for workbooks using the XSSF format.
      */
