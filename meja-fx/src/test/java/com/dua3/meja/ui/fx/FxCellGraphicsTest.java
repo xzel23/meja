@@ -132,9 +132,9 @@ class FxCellGraphicsTest {
         }
 
         @Override
-        public void clip(Rectangle2f clip) {
+        public void clip(Rectangle2f r) {
             clips++;
-            super.clip(clip);
+            super.clip(r);
         }
 
         @Override

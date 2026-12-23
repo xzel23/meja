@@ -41,10 +41,10 @@ class FxCellGraphics extends FxGraphics {
     @Override
     public void renderText(Vector2f pos, RichText text, HAnchor hAnchor, VAnchor vAnchor,
                            Alignment hAlign, VerticalAlignment vAlign, Dimension2f outputDimension,
-                           TextWrapping wrapping, double angle, TextRotationMode mode) {
-        if (textClip == null || wrapping != TextWrapping.NO_WRAP || angle != 0.0
+                           TextWrapping wrapText, double angle, TextRotationMode mode) {
+        if (textClip == null || wrapText != TextWrapping.NO_WRAP || angle != 0.0
                 || mode != TextRotationMode.ROTATE_AND_TRANSLATE || !clipTransform.equals(getTransformation())) {
-            super.renderText(pos, text, hAnchor, vAnchor, hAlign, vAlign, outputDimension, wrapping, angle, mode);
+            super.renderText(pos, text, hAnchor, vAnchor, hAlign, vAlign, outputDimension, wrapText, angle, mode);
             return;
         }
 
