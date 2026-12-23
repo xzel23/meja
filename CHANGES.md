@@ -1,5 +1,13 @@
 # Meja Changelog
 
+## 14.1.0 (in development)
+
+- fix default color not being applied in PoiWorkbook.getColor(Font poiFont, Color dfltColor)
+- fix text overflowing into neighboring cells should be clipped
+- add font caching to PoiWorkbook
+- add missing @NullMarked in packages for consistency
+- code cleanup
+
 ## Version 14.0.0
 
 - fix Workbook saving failures in Xlsx/Xls formats fails when FileTypeXlsx/FileTypeXls is not accessed previously
