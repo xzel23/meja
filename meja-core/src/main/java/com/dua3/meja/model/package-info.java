@@ -17,4 +17,7 @@
 /**
  * Interfaces and classes shared by the different implementations.
  */
+@NullMarked
 package com.dua3.meja.model;
+
+import org.jspecify.annotations.NullMarked;

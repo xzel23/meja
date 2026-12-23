@@ -17,4 +17,7 @@
 /**
  * An implementation based upon the Apache POI library - Excel-file I/O.
  */
+@NullMarked
 package com.dua3.meja.model.poi.io;
+
+import org.jspecify.annotations.NullMarked;

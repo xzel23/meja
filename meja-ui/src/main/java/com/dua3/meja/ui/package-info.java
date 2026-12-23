@@ -17,4 +17,7 @@
 /**
  * UI components to display workbooks and sheets.
  */
+@NullMarked
 package com.dua3.meja.ui;
+
+import org.jspecify.annotations.NullMarked;

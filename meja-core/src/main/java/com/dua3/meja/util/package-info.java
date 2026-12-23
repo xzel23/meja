@@ -17,4 +17,7 @@
 /**
  * Helper and utility classes used by the Meja library.
  */
+@NullMarked
 package com.dua3.meja.util;
+
+import org.jspecify.annotations.NullMarked;

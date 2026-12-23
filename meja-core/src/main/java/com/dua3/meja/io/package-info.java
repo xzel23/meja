@@ -17,4 +17,7 @@
 /**
  * Implementation independent classes for reading and writing workbook data.
  */
+@NullMarked
 package com.dua3.meja.io;
+
+import org.jspecify.annotations.NullMarked;

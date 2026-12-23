@@ -17,4 +17,7 @@
 /**
  * An implementation based upon the Apache POI library.
  */
+@NullMarked
 package com.dua3.meja.model.poi;
+
+import org.jspecify.annotations.NullMarked;

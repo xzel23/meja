@@ -17,4 +17,7 @@
 /**
  * Components to display workbooks and sheets in Swing applications.
  */
+@NullMarked
 package com.dua3.meja.ui.swing;
+
+import org.jspecify.annotations.NullMarked;

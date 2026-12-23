@@ -17,4 +17,7 @@
 /**
  * Generic implementation.
  */
+@NullMarked
 package com.dua3.meja.model.generic;
+
+import org.jspecify.annotations.NullMarked;
