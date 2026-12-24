@@ -1,39 +1,39 @@
 [release]
 schemaVersion = 2
-bomVersion = "14.0.0"
-publishedRevision = "00a58962022ec1492a3e100e89f8bcf7f94681cb"
+bomVersion = "14.1.0"
+publishedRevision = "1dd65f0f9081dbf6d111a23fad64f0236b697e21"
 
 [modules.meja-core]
-version = "14.0.0"
-publishedRevision = "00a58962022ec1492a3e100e89f8bcf7f94681cb"
+version = "14.1.0"
+publishedRevision = "1dd65f0f9081dbf6d111a23fad64f0236b697e21"
 paths = ["meja-core"]
 
 [modules.meja-db]
-version = "14.0.0"
-publishedRevision = "00a58962022ec1492a3e100e89f8bcf7f94681cb"
+version = "14.1.0"
+publishedRevision = "1dd65f0f9081dbf6d111a23fad64f0236b697e21"
 paths = ["meja-db"]
 
 [modules.meja-fx]
-version = "14.0.0"
-publishedRevision = "00a58962022ec1492a3e100e89f8bcf7f94681cb"
+version = "14.1.0"
+publishedRevision = "1dd65f0f9081dbf6d111a23fad64f0236b697e21"
 paths = ["meja-fx"]
 
 [modules.meja-generic]
-version = "14.0.0"
-publishedRevision = "00a58962022ec1492a3e100e89f8bcf7f94681cb"
+version = "14.1.0"
+publishedRevision = "1dd65f0f9081dbf6d111a23fad64f0236b697e21"
 paths = ["meja-generic"]
 
 [modules.meja-poi]
-version = "14.0.0"
-publishedRevision = "00a58962022ec1492a3e100e89f8bcf7f94681cb"
+version = "14.1.0"
+publishedRevision = "1dd65f0f9081dbf6d111a23fad64f0236b697e21"
 paths = ["meja-poi"]
 
 [modules.meja-swing]
-version = "14.0.0"
-publishedRevision = "00a58962022ec1492a3e100e89f8bcf7f94681cb"
+version = "14.1.0"
+publishedRevision = "1dd65f0f9081dbf6d111a23fad64f0236b697e21"
 paths = ["meja-swing"]
 
 [modules.meja-ui]
-version = "14.0.0"
-publishedRevision = "00a58962022ec1492a3e100e89f8bcf7f94681cb"
+version = "14.1.0"
+publishedRevision = "1dd65f0f9081dbf6d111a23fad64f0236b697e21"
 paths = ["meja-ui"]
