@@ -50,9 +50,7 @@ dependencies {
         api(rootProject.libs.poi.ooxml)
 
         // Ikonli (used by FX icon module and samples)
-        api(rootProject.libs.ikonli.javafx)
-        api(rootProject.libs.ikonli.fontawesome)
-        api(rootProject.libs.ikonli.feather)
+        api(rootProject.libs.ikonli.materialdesign2)
     }
 }
 
