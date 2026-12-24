@@ -24,7 +24,7 @@ dependencies {
     implementation(rootProject.libs.dua3.utility.fx.controls)
     implementation(rootProject.libs.dua3.utility.fx.icons.ikonli)
     implementation(platform(rootProject.libs.ikonli.bom))
-    implementation(rootProject.libs.ikonli.feather)
+    implementation(rootProject.libs.ikonli.materialdesign2)
 }
 
 tasks.register<JavaExec>("runFxExcelViewer") {

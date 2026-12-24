@@ -18,7 +18,8 @@ import javafx.scene.control.ToolBar;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
-import org.kordamp.ikonli.feather.Feather;
+import org.kordamp.ikonli.materialdesign2.MaterialDesignC;
+import org.kordamp.ikonli.materialdesign2.MaterialDesignF;
 
 import java.io.IOException;
 
@@ -103,11 +104,11 @@ public final class FxExcelViewer {
             // create toolbar
             ToolBar toolBar = new ToolBar(
                     Controls.button()
-                            .graphic(Controls.graphic(Feather.FOLDER.getDescription()))
+                            .graphic(Controls.graphic(MaterialDesignF.FOLDER_OPEN_OUTLINE.getDescription()))
                             .action(() -> openWorkbook(primaryStage))
                             .build(),
                     Controls.button()
-                            .graphic(Controls.graphic(Feather.SAVE.getDescription()))
+                            .graphic(Controls.graphic(MaterialDesignC.CONTENT_SAVE_OUTLINE.getDescription()))
                             .action(() -> saveWorkbookAs(primaryStage))
                             .enabled(Bindings.isNotNull(fxWorkbookView.workbookProperty()))
                             .build(),
