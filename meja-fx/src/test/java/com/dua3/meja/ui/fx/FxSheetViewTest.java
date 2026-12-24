@@ -9,6 +9,7 @@ import com.dua3.meja.model.generic.GenericWorkbook;
 import com.dua3.meja.model.generic.GenericWorkbookFactory;
 import com.dua3.utility.data.Color;
 import com.dua3.utility.fx.PlatformHelper;
+import com.dua3.utility.fx.controls.I18NInstance;
 import com.dua3.utility.fx.controls.TextEditorPane;
 import com.dua3.utility.math.geometry.Rectangle2f;
 import com.dua3.utility.text.FontDef;
@@ -81,7 +82,7 @@ class FxSheetViewTest {
             for (var button : buttons) {
                 assertFalse(button.isFocusTraversable(), button.getTooltip().getText());
             }
-        }, fixture -> click(toolbarButton(fixture.toolbar(), "Increase indentation")));
+        }, fixture -> click(toolbarButton(fixture.toolbar(), "increase.indentation")));
     }
 
     @Test
@@ -91,7 +92,7 @@ class FxSheetViewTest {
             sizes.requestFocus();
             assertSame(sizes, sizes.getScene().getFocusOwner());
         }, fixture -> {
-            click(toolbarButton(fixture.toolbar(), "Bold"));
+            click(toolbarButton(fixture.toolbar(), "bold"));
             assertTrue(fixture.editor().isBold());
         });
     }
@@ -99,7 +100,7 @@ class FxSheetViewTest {
     @Test
     void clickingADisabledToolbarButtonReturnsFocusFromTheFontSizeField() throws Exception {
         withFloatingEditor(fixture -> toolbarComboBox(fixture.toolbar(), true).requestFocus(), fixture -> {
-            var undo = toolbarButton(fixture.toolbar(), "Undo");
+            var undo = toolbarButton(fixture.toolbar(), "undo");
             assertTrue(undo.isDisabled());
             clickDisabledToolbarControl(undo);
         });
@@ -108,9 +109,9 @@ class FxSheetViewTest {
     @Test
     void cellToolbarDisablesBackgroundColorAndKeepsTextColorEnabled() throws Exception {
         withFloatingEditor(fixture -> toolbarComboBox(fixture.toolbar(), true).requestFocus(), fixture -> {
-            var background = toolbarColorPicker(fixture.toolbar(), "Background color");
+            var background = toolbarColorPicker(fixture.toolbar(), "fill.color");
             assertTrue(background.isDisabled());
-            assertFalse(toolbarColorPicker(fixture.toolbar(), "Text color").isDisabled());
+            assertFalse(toolbarColorPicker(fixture.toolbar(), "text.color").isDisabled());
             clickDisabledToolbarControl(background);
         });
     }
@@ -168,10 +169,10 @@ class FxSheetViewTest {
             var editor = fixture.editor();
             editor.selectRange(1, 4);
             assertAll(
-                    () -> checkStyleToggle(fixture, "Bold", FontDef::getBold),
-                    () -> checkStyleToggle(fixture, "Italic", FontDef::getItalic),
-                    () -> checkStyleToggle(fixture, "Underline", FontDef::getUnderline),
-                    () -> checkStyleToggle(fixture, "Strike Through", FontDef::getStrikeThrough)
+                    () -> checkStyleToggle(fixture, "bold", FontDef::getBold),
+                    () -> checkStyleToggle(fixture, "italic", FontDef::getItalic),
+                    () -> checkStyleToggle(fixture, "underline", FontDef::getUnderline),
+                    () -> checkStyleToggle(fixture, "strikethrough", FontDef::getStrikeThrough)
             );
         }, fixture -> {});
     }
@@ -181,7 +182,7 @@ class FxSheetViewTest {
         withFloatingEditor(fixture -> {
             var view = assertInstanceOf(FxSheetView.class, fixture.editor().getScene().getRoot());
             var cell = view.getSheet().getCurrentCell();
-            click(toolbarButton(fixture.toolbar(), "Bold"));
+            click(toolbarButton(fixture.toolbar(), "bold"));
             fixture.editor().setTextColor(Color.RED);
             view.stopEditing(true);
             assertEquals(Boolean.TRUE, cell.getText().runAt(0).getFontDef().getBold());
@@ -190,8 +191,8 @@ class FxSheetViewTest {
         }, fixture -> {
             var view = assertInstanceOf(FxSheetView.class, fixture.editor().getScene().getRoot());
             assertTrue(fixture.editor().isBold());
-            click(toolbarButton(fixture.toolbar(), "Bold"));
-            click(toolbarButton(fixture.toolbar(), "Italic"));
+            click(toolbarButton(fixture.toolbar(), "bold"));
+            click(toolbarButton(fixture.toolbar(), "italic"));
             fixture.editor().setTextColor(Color.BLACK);
             view.stopEditing(true);
             var text = view.getSheet().getCurrentCell().getText();
@@ -235,13 +236,13 @@ class FxSheetViewTest {
                 MouseButton.PRIMARY, 1, false, false, false, false, false, false, false, false, false, true, pick));
     }
 
-    private static void checkStyleToggle(EditorFixture fixture, String name, Function<FontDef, @Nullable Boolean> flag) {
-        var toggle = assertInstanceOf(ToggleButton.class, toolbarButton(fixture.toolbar(), name));
+    private static void checkStyleToggle(EditorFixture fixture, String tooltipKey, Function<FontDef, @Nullable Boolean> flag) {
+        var toggle = assertInstanceOf(ToggleButton.class, toolbarButton(fixture.toolbar(), tooltipKey));
         assertFalse(toggle.isSelected());
         toggle.fire();
-        assertTrue(toggle.isSelected(), name);
+        assertTrue(toggle.isSelected(), tooltipKey);
         var text = fixture.editor().getText();
-        assertEquals(Boolean.TRUE, flag.apply(text.runAt(1).getFontDef()), name + " was applied");
+        assertEquals(Boolean.TRUE, flag.apply(text.runAt(1).getFontDef()), tooltipKey + " was applied");
         assertNotEquals(Boolean.TRUE, flag.apply(text.runAt(0).getFontDef()));
         toggle.fire();
         assertFalse(toggle.isSelected());
@@ -255,9 +256,15 @@ class FxSheetViewTest {
         Event.fireEvent(target, new KeyEvent(KeyEvent.KEY_RELEASED, "", "", KeyCode.ENTER, false, false, false, false));
     }
 
-    private static ButtonBase toolbarButton(ToolBar toolbar, String name) {
+    private static String toolbarTooltip(String key) {
+        return I18NInstance.get().get("dua3.utility.fx.controls.text.pane.tooltip." + key);
+    }
+
+    private static ButtonBase toolbarButton(ToolBar toolbar, String tooltipKey) {
+        String tooltip = toolbarTooltip(tooltipKey);
         return toolbar.getItems().stream().filter(ButtonBase.class::isInstance).map(ButtonBase.class::cast)
-                .filter(button -> name.equals(button.getTooltip().getText())).findFirst().orElseThrow();
+                .filter(button -> tooltip.equals(button.getTooltip().getText()))
+                .findFirst().orElseThrow(() -> new AssertionError("Missing toolbar button with tooltip " + tooltip));
     }
 
     private static ComboBox<?> toolbarComboBox(ToolBar toolbar, boolean editable) {
@@ -266,10 +273,12 @@ class FxSheetViewTest {
                 .filter(combo -> combo.isEditable() == editable).findFirst().orElseThrow();
     }
 
-    private static ColorPicker toolbarColorPicker(ToolBar toolbar, String name) {
+    private static ColorPicker toolbarColorPicker(ToolBar toolbar, String tooltipKey) {
+        String tooltip = toolbarTooltip(tooltipKey);
         return toolbar.getItems().stream().flatMap(FxSheetViewTest::descendants)
                 .filter(ColorPicker.class::isInstance).map(ColorPicker.class::cast)
-                .filter(picker -> name.equals(picker.getAccessibleText())).findFirst().orElseThrow();
+                .filter(picker -> tooltip.equals(picker.getAccessibleText()))
+                .findFirst().orElseThrow(() -> new AssertionError("Missing toolbar color picker with accessible text " + tooltip));
     }
 
     private static void clickDisabledToolbarControl(Region control) {
