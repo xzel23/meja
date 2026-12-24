@@ -1,7 +1,7 @@
 [release]
 schemaVersion = 2
-bomVersion = "14.1.0"
-publishedRevision = "1dd65f0f9081dbf6d111a23fad64f0236b697e21"
+bomVersion = "14.1.1"
+publishedRevision = "50d76aa553f22b12e76290440fcd474867427b04"
 
 [modules.meja-core]
 version = "14.1.0"
@@ -14,8 +14,8 @@ publishedRevision = "1dd65f0f9081dbf6d111a23fad64f0236b697e21"
 paths = ["meja-db"]
 
 [modules.meja-fx]
-version = "14.1.0"
-publishedRevision = "1dd65f0f9081dbf6d111a23fad64f0236b697e21"
+version = "14.1.1"
+publishedRevision = "50d76aa553f22b12e76290440fcd474867427b04"
 paths = ["meja-fx"]
 
 [modules.meja-generic]
